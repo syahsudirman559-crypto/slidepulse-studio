@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#08122b">
+    <meta name="theme-color" content="#1768f5">
     <meta name="description" content="Buat preview naskah dan siapkan paket konten dengan SlidePulse Studio.">
     <title>SlidePulse Studio</title>
     <link rel="manifest" href="./manifest.webmanifest">
@@ -12,15 +12,25 @@
     <script src="./app.js" defer></script>
   </head>
   <body>
-    <header class="topbar">
-      <a class="brand" href="#home" data-tab="home" aria-label="SlidePulse Studio, beranda">
-        <span class="brand-mark" aria-hidden="true">S</span>
-        <span>SlidePulse <small>STUDIO</small></span>
-      </a>
-      <div class="topbar-actions">
-        <button class="icon-button" type="button" data-action="notifications" aria-label="Notifikasi">♧</button>
-        <button class="avatar avatar-small" type="button" data-action="profile" aria-label="Buka profil">KS</button>
+    <header class="site-header">
+      <div class="topbar">
+        <a class="brand" href="#home" data-tab="home" aria-label="SlidePulse Studio, beranda">
+          <span class="brand-mark" aria-hidden="true">S</span>
+          <span>SlidePulse <small>STUDIO</small></span>
+        </a>
+        <div class="topbar-actions">
+          <button class="icon-button" type="button" data-action="notifications" aria-label="Notifikasi">♧</button>
+          <button class="avatar avatar-small" type="button" data-action="profile" aria-label="Buka profil">KS</button>
+        </div>
       </div>
+      <nav class="top-nav" aria-label="Navigasi halaman">
+        <button class="top-nav-item active" type="button" data-tab="home">Beranda</button>
+        <button class="top-nav-item" type="button" data-tab="platforms">Platform</button>
+        <button class="top-nav-item" type="button" data-tab="live">Live</button>
+        <button class="top-nav-item" type="button" data-tab="brand">Brand</button>
+        <button class="top-nav-item" type="button" data-tab="profile">Profil</button>
+        <button class="top-nav-item" type="button" data-tab="wallet">Wallet</button>
+      </nav>
     </header>
 
     <main>
@@ -90,11 +100,36 @@
             <div id="video-preview" class="video-preview ratio-916 theme-modern">
               <div class="preview-brand"><span class="brand-mark">S</span><span>SLIDEPULSE</span></div>
               <div class="slide-content"><p class="slide-label">CERITA BARU</p><h2 id="video-title">Ubah idemu<br>jadi karya.</h2><ul id="video-bullets"><li class="visible">Buat dengan langkah sederhana</li><li>Bagikan ke lebih banyak orang</li><li>Mulai dari satu ide</li></ul></div>
+              <p id="preview-subtitle" class="preview-subtitle" aria-live="polite"></p>
+              <span id="preview-watermark" class="preview-watermark" hidden></span>
               <div class="preview-footer"><span id="mini-title">Ubah idemu jadi karya.</span><span class="preview-bars"><i></i><i></i><i></i></span></div>
             </div>
             <div class="play-row"><span id="karaoke" aria-live="polite">Preview animasi contoh</span><button class="play-button" id="play-button" type="button" data-action="play" aria-label="Putar preview">▶</button></div>
           </section>
         </div>
+        <section class="panel audio-panel">
+          <div class="section-heading"><div><p class="eyebrow">SUARA &amp; TEKS</p><h2>Voice-over &amp; subtitle</h2></div></div>
+          <div class="field-row">
+            <label class="field-label" for="voice-select">Voice-over<select id="voice-select"><option value="none">Tanpa Suara</option><option>Wanita</option><option>Pria</option></select></label>
+            <label class="field-label" for="voice-language">Bahasa<select id="voice-language"><option>Indonesia</option><option>Inggris</option></select></label>
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="voice-speed">Kecepatan<select id="voice-speed"><option>Lambat</option><option selected>Normal</option><option>Cepat</option></select></label>
+            <label class="field-label" for="subtitle-size">Ukuran subtitle<select id="subtitle-size"><option value="small">Kecil</option><option value="medium" selected>Sedang</option><option value="large">Besar</option></select></label>
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="subtitle-position">Posisi subtitle<select id="subtitle-position"><option value="bottom">Bawah</option><option value="center">Tengah</option></select></label>
+            <label class="field-label" for="audio-source">Sumber audio<select id="audio-source"><option>Mikrofon</option><option>Musik Latar</option><option>Voice-Over</option><option>Tanpa Suara</option></select></label>
+          </div>
+          <label class="field-label" for="music-select">Musik latar<select id="music-select"><option>Tenang</option><option>Semangat</option><option>Islami</option><option>Tanpa Musik</option></select></label>
+          <label class="toggle-row"><input id="subtitle-toggle" type="checkbox" checked><span>Tampilkan subtitle</span></label>
+          <div class="field-row volume-row">
+            <label class="field-label" for="music-volume">Volume musik <input id="music-volume" type="range" min="0" max="100" value="65"></label>
+            <label class="field-label" for="voice-volume">Volume suara <input id="voice-volume" type="range" min="0" max="100" value="80"></label>
+          </div>
+          <button class="button button-outline" type="button" data-action="mute-audio" aria-pressed="false">Mute audio</button>
+          <p class="field-note">Demo tampilan saja; audio belum diproses dan video belum dirender sungguhan.</p>
+        </section>
         <div class="notice notice-blue"><b>Preview demo</b><span>Animasi ini contoh tampilan lokal. Belum ada video yang dirender atau diunggah.</span></div>
       </section>
 
@@ -112,6 +147,69 @@
         </section>
       </section>
 
+      <section class="page" id="brand" aria-labelledby="brand-heading">
+        <div class="page-heading"><p class="eyebrow">IDENTITAS KREATOR</p><h1 id="brand-heading">Brand kamu</h1><p>Atur tampilan brand untuk preview kontenmu.</p></div>
+        <div class="brand-layout">
+          <section class="panel">
+            <label class="field-label" for="brand-logo-input">Logo dari perangkat <input id="brand-logo-input" type="file" accept="image/*"></label>
+            <div class="field-row">
+              <label class="field-label" for="brand-color">Warna utama <input id="brand-color" type="color" value="#1768f5"></label>
+              <label class="field-label" for="brand-font">Gaya font<select id="brand-font"><option value="modern">Modern</option><option value="elegant">Elegan</option><option value="bold">Tegas</option></select></label>
+            </div>
+            <label class="toggle-row"><input id="watermark-toggle" type="checkbox"><span>Aktifkan watermark</span></label>
+            <label class="field-label" for="watermark-text">Teks watermark<input id="watermark-text" maxlength="40" placeholder="@namabrand"></label>
+            <button class="button button-primary" type="button" data-action="save-brand">Simpan Brand</button>
+            <p class="field-note">Logo diproses dan disimpan lokal di perangkat ini saja. Maksimal ukuran berkas 1 MB.</p>
+          </section>
+          <div class="brand-preview-wrap"><p class="eyebrow">PRATINJAU LOGO</p><div id="brand-preview" class="brand-preview"><div class="brand-preview-logo"><span id="brand-logo-placeholder" class="brand-mark">S</span><img id="brand-logo-preview" alt="Pratinjau logo brand" hidden></div><b id="brand-preview-name">SlidePulse Studio</b><small>Warna utama &amp; font pilihan</small></div></div>
+        </div>
+      </section>
+
+      <section class="page" id="wallet" aria-labelledby="wallet-heading">
+        <div class="page-heading"><p class="eyebrow">WALLET</p><h1 id="wallet-heading">Saldo demo</h1><p>Simulasi antarmuka; tidak ada transaksi atau dana sungguhan.</p></div>
+        <section class="wallet-balance"><div><p class="eyebrow">SALDO SAAT INI</p><strong>Rp0</strong></div><span class="demo-pill">DEMO</span></section>
+        <div class="wallet-layout">
+          <section class="panel">
+            <h2>Top Up (demo)</h2>
+            <label class="field-label" for="wallet-method">Metode<select id="wallet-method"><option value="">Pilih metode</option><optgroup label="Bank"><option>Transfer Bank (demo)</option></optgroup><optgroup label="E-Wallet"><option>DANA</option><option>OVO</option><option>GoPay</option></optgroup></select></label>
+            <label class="field-label" for="wallet-amount">Nominal (Rp)<input id="wallet-amount" type="number" min="10000" max="10000000" step="1000" placeholder="Minimal Rp10.000"></label>
+            <button class="button button-primary" type="button" data-action="wallet-topup">Lanjutkan Top Up</button>
+            <button class="button button-outline" type="button" data-action="wallet-withdraw">Tarik Dana</button>
+          </section>
+          <section class="panel transaction-panel"><h2>Riwayat transaksi</h2><p id="transaction-history">Belum ada transaksi</p></section>
+        </div>
+        <div class="notice notice-blue"><b>Hanya demo</b><span>Pembayaran nanti diproses mitra berlisensi seperti Midtrans/Xendit melalui backend aman. SlidePulse tidak menyimpan dana atau data kartu.</span></div>
+      </section>
+
+      <section class="page" id="live" aria-labelledby="live-heading">
+        <div class="page-heading"><p class="eyebrow">SIARAN KREATOR</p><h1 id="live-heading">Live studio</h1><p>Atur detail siaran dan coba kontrol audio secara lokal.</p></div>
+        <div class="live-layout">
+          <section class="panel live-controls">
+            <label class="field-label" for="live-platform">Platform<select id="live-platform"><option>YouTube</option><option>TikTok</option><option>Facebook</option></select></label>
+            <label class="field-label" for="live-title">Judul live<input id="live-title" maxlength="100" placeholder="Tulis judul siaran"></label>
+            <label class="field-label" for="live-description">Deskripsi<textarea id="live-description" rows="3" maxlength="500" placeholder="Ceritakan tentang siaranmu"></textarea></label>
+            <label class="field-label" for="thumbnail-input">Thumbnail dari perangkat<input id="thumbnail-input" type="file" accept="image/*"></label>
+            <div class="field-note">Gambar dipratinjau secara lokal dan tidak diunggah.</div>
+            <label class="field-label" for="live-audio-source">Sumber audio<select id="live-audio-source"><option>Mikrofon</option><option>Musik Latar</option><option>Voice-Over</option><option>Tanpa Suara</option></select></label>
+            <button class="button button-outline" type="button" data-action="test-microphone">Tes Mikrofon</button>
+            <div class="meter-track" role="meter" aria-label="Level mikrofon" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="microphone-meter"></span></div>
+            <label class="field-label" for="live-volume">Volume live <input id="live-volume" type="range" min="0" max="100" value="75"></label>
+            <button class="button button-outline" type="button" data-action="mute-live" aria-pressed="false">Mute audio live</button>
+            <label class="toggle-row"><input id="live-subtitles" type="checkbox"><span>Subtitle live</span></label>
+            <div class="live-actions"><button id="live-start" class="button button-primary" type="button" data-action="start-live">Mulai Live</button><button id="live-stop" class="button button-outline" type="button" data-action="stop-live" disabled>Berhenti Live</button></div>
+          </section>
+          <section class="panel live-monitor">
+            <div id="thumbnail-preview" class="thumbnail-preview"><span>Pratinjau thumbnail</span></div>
+            <p id="live-status" class="live-status"><span class="status-dot"></span>Belum Live (demo)</p>
+            <p>Durasi: <strong id="live-duration">00:00</strong></p>
+            <p>Penonton: <strong id="live-viewers">0</strong> <span class="field-note">(contoh demo)</span></p>
+            <h2>Komentar contoh</h2><ul id="live-comments" class="live-comments"><li>Semangat live-nya! ✨</li><li>Salam dari Bandung 👋</li></ul>
+          </section>
+        </div>
+        <div class="notice notice-blue"><b>Keamanan live</b><span>Live sungguhan nanti memakai backend aman dan mitra resmi platform. Jangan pernah memasukkan stream key di halaman ini.</span></div>
+        <div class="notice notice-blue"><b>Tes mikrofon</b><span>Izin mikrofon hanya diminta saat tombol ditekan. Audio hanya dianalisis untuk meter level, tidak direkam atau diunggah.</span></div>
+      </section>
+
       <section class="page" id="profile" aria-labelledby="profile-heading">
         <div class="page-heading"><p class="eyebrow">AKUN DEMO</p><h1 id="profile-heading">Profil kreator</h1><p>Informasi profil contoh, hanya tersimpan di memori halaman ini.</p></div>
         <section class="profile-card panel">
@@ -123,8 +221,6 @@
         <div class="settings-list">
           <button type="button" data-action="verification"><span>✓</span><b>Checklist profil</b><i>›</i></button>
           <button type="button" data-action="security"><span>⌑</span><b>Pusat keamanan</b><i>›</i></button>
-          <button type="button" data-action="wallet"><span>◈</span><b>Cara duit bekerja</b><i>›</i></button>
-          <button type="button" data-action="brand"><span>✳</span><b>Brand kit</b><i>›</i></button>
           <button type="button" data-action="privacy"><span>▤</span><b>Kebijakan privasi</b><i>›</i></button>
         </div>
       </section>
