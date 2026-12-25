@@ -9,7 +9,9 @@ PWA mobile-first untuk membantu kreator menyiapkan naskah, identitas brand, dan 
 - Halaman Brand dengan pratinjau logo, pemilih warna, gaya font, dan watermark. Gambar logo (maks. 1 MB) serta pengaturan yang disimpan hanya berada di localStorage perangkat ini.
 - Halaman Wallet terpisah dengan saldo Rp0, pilihan top up bank/e-wallet, riwayat kosong, dan tarik dana. Wallet sepenuhnya demo: tidak memproses uang atau menyimpan data pembayaran.
 - Halaman Live dengan pilihan platform, judul, deskripsi, thumbnail lokal, penghitung dan komentar contoh, serta kontrol audio demo. Tes mikrofon hanya meminta izin saat tombol ditekan, menampilkan level audio lokal, dan tidak merekam atau mengunggah.
-- Persiapan paket caption untuk dibagikan secara manual dan instalasi PWA.
+- Panel Bagikan ke Semua dengan pilihan tujuh platform, antrean berbagi yang status dan teks paketnya tersimpan di localStorage perangkat, salin caption otomatis, dan tautan ke situs resmi. Tiap posting tetap perlu dikonfirmasi pemilik akun di aplikasi platform.
+- Berbagi file video/gambar melalui panel berbagi perangkat saat Web Share API mendukungnya. Berkas tidak diunggah langsung oleh SlidePulse.
+- Persiapan paket konten berisi judul, caption, tagar, dan tautan produk opsional, serta instalasi PWA.
 
 ## Menjalankan secara lokal
 
@@ -23,4 +25,4 @@ Buka `http://127.0.0.1:8000`. Shell aplikasi dicache oleh service worker setelah
 
 ## Batasan dan keamanan demo
 
-SlidePulse belum terhubung ke akun sosial, belum melakukan siaran sungguhan, belum merender video, dan tidak mengunggah berkas gambar yang dipilih. Jangan masukkan stream key, kata sandi, token platform, PIN, OTP, atau data kartu. Pembayaran sungguhan nantinya harus diproses mitra berlisensi seperti Midtrans/Xendit melalui backend aman; SlidePulse tidak menyimpan dana atau data kartu. Tidak ada API key atau secret di frontend.
+SlidePulse belum terhubung ke akun sosial melalui OAuth, belum melakukan siaran sungguhan, dan belum merender video. Antrean membuka situs resmi dan membantu menyalin teks; pengguna tetap meninjau dan menekan Posting di tiap aplikasi. Unggah langsung dan publikasi otomatis penuh memerlukan OAuth resmi serta backend aman. Berkas yang dipilih tetap lokal kecuali jika pengguna secara langsung memilih aplikasi tujuan dari panel berbagi sistem yang didukung browser. Jangan masukkan stream key, kata sandi, token platform, PIN, OTP, cookie, atau data kartu. Pembayaran sungguhan nantinya harus diproses mitra berlisensi seperti Midtrans/Xendit melalui backend aman; SlidePulse tidak menyimpan dana atau data kartu. Tidak ada API key atau secret di frontend.

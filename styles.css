@@ -199,3 +199,40 @@ dialog::backdrop { background: #06112c99; backdrop-filter: blur(3px); }
   .top-nav-item { padding: 0 13px; }
   .audio-panel .field-row { grid-template-columns: 1fr 1fr; }
 }
+
+.share-panel { margin-bottom: 26px; border-color: #d7e4ff; background: linear-gradient(145deg, #fff, #f3f7ff); }
+.share-panel > .section-heading { margin: 0 0 8px; }
+.share-panel .section-heading h2 { font-size: 24px; }
+.share-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 14px; color: var(--navy); background: var(--lime); font-size: 24px; font-weight: 700; }
+.share-intro { margin: 0; color: #58647b; font-size: 12px; line-height: 1.55; }
+.share-selection-actions { display: flex; gap: 19px; margin: 12px 0 9px; }
+.share-platform-options { display: grid; gap: 8px; }
+.share-platform-option { min-height: 43px; display: flex; align-items: center; gap: 10px; padding: 8px 11px; border: 1px solid #e3e9f4; border-radius: 11px; background: #fff; color: #27344e; font-size: 12px; font-weight: 700; cursor: pointer; }
+.share-platform-option input { width: 19px; min-height: 19px; height: 19px; margin: 0; accent-color: var(--blue); }
+.button-share { width: 100%; min-height: 56px; margin-top: 16px; border-color: #0c1934; color: #fff; background: #0c1934; box-shadow: 0 8px 20px #08122b28; font-size: 15px; }
+.button-share:hover { background: var(--blue); }
+.share-disclosure { margin: 13px 0 0; color: #58647b; font-size: 11px; line-height: 1.6; }
+.share-queue { margin-top: 21px; padding-top: 19px; border-top: 1px solid #dfe6f3; }
+.share-queue[hidden] { display: none; }
+.queue-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.queue-heading .eyebrow { margin-bottom: 5px; }
+.queue-heading h3 { margin: 0; font: 700 17px "Space Grotesk", sans-serif; }
+.button-small { min-height: 36px; padding: 0 11px; font-size: 11px; }
+.queue-feedback { min-height: 18px; margin: 12px 0; color: #53617a; font-size: 11px; line-height: 1.5; }
+.share-queue-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.queue-item { min-height: 49px; display: grid; grid-template-columns: 27px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid #e6eaf1; border-radius: 11px; background: #fff; font-size: 12px; }
+.queue-item.is-active { border-color: #1768f5; box-shadow: 0 0 0 2px #1768f512; }
+.queue-number { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 8px; color: #36527f; background: #edf3ff; font-size: 11px; font-weight: 700; }
+.queue-status { padding: 5px 8px; border-radius: 20px; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.status-pending { color: #59667d; background: #f0f2f6; }
+.status-active { color: #114fbd; background: #e4efff; }
+.status-done { color: #416600; background: #edffbf; }
+.status-skipped { color: #7a5700; background: #fff3c2; }
+.queue-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 13px; }
+.queue-open-button { grid-column: 1 / -1; min-height: 48px; }
+.queue-actions .button { padding: 0 10px; font-size: 11px; }
+@media (min-width: 540px) {
+  .share-platform-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .queue-actions { grid-template-columns: 1.3fr 1fr 1fr; }
+  .queue-open-button { grid-column: auto; }
+}
