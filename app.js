@@ -12,6 +12,16 @@ let slideTimer;
 let activeSlide = 0;
 let currentFile;
 let visitorMode = false;
+let brandLogoData = "";
+let liveTimer;
+let liveStartedAt = 0;
+let liveElapsed = 0;
+let liveViewersTimer;
+let microphoneStream;
+let microphoneContext;
+let microphoneFrame;
+let microphoneRequestId = 0;
+let thumbnailUrl;
 
 const platforms = [
   ["YouTube Shorts & Video", "▶", "Buat Shorts atau video panjang"],
@@ -33,6 +43,13 @@ function showToast(message) {
 function setTab(tab) {
   $$(".page").forEach(page => page.classList.toggle("active", page.id === tab));
   $$(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.tab === tab));
+  $$(".top-nav-item").forEach(item => {
+    const active = item.dataset.tab === tab;
+    item.classList.toggle("active", active);
+    if (active) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
+  if (tab !== "live") stopMicrophoneTest();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -79,7 +96,8 @@ function updatePreview(script) {
   $("#video-title").textContent = title;
   $("#mini-title").textContent = title;
   const bullets = lines.length ? lines : ["Buat dengan langkah sederhana", "Bagikan ke lebih banyak orang", "Mulai dari satu ide"];
-  $("#video-bullets").innerHTML = bullets.slice(0, 5).map(line => `<li>${escapeHtml(line)}</li>`).join("");
+  $("#video-bullets").innerHTML = bullets.slice(0, 5).map((line, index) => `<li${index === 0 ? ' class="visible"' : ""}>${escapeHtml(line)}</li>`).join("");
+  refreshSubtitle();
   $("#recent-title").textContent = currentFile?.name || title.replace(/\n/g, " ");
   $("#recent-description").textContent = currentFile
     ? `Bahan dipilih di perangkat ini: ${currentFile.name}. Preview gerak masih berupa contoh.`
@@ -102,6 +120,7 @@ function playPreview() {
   const advance = () => {
     items.forEach((item, index) => item.classList.toggle("visible", index === activeSlide));
     $("#karaoke").textContent = items[activeSlide].textContent;
+    refreshSubtitle(items[activeSlide].textContent);
     activeSlide += 1;
     if (activeSlide >= items.length) {
       clearInterval(slideTimer);
@@ -195,12 +214,6 @@ function editProfile() {
   updateCount();
 }
 
-function showWallet() {
-  openDialog("Cara Duit Bekerja", `<div class="notice notice-blue"><b>Demo</b><span>SlidePulse saat ini tidak memegang atau memproses uang. Saldo, isi saldo, transfer, dan payout belum aktif.</span></div>
-    <ol><li>Pembeli membayar melalui mitra pembayaran berizin.</li><li>Mitra memproses dana dan penyelesaian.</li><li>Aplikasi mencatat transaksi secara transparan.</li><li>Payout dikirim mitra setelah verifikasi identitas.</li></ol>
-    <p>Jangan pernah mengirim uang ke rekening pribadi yang mengaku sebagai admin. Belum ada mitra pembayaran yang terhubung.</p>`);
-}
-
 function showSecurity() {
   openDialog("Pusat Keamanan", `<div class="notice notice-blue"><b>Akun demo</b><span>Fitur keamanan sisi server belum dikonfigurasi. Jangan gunakan data penting atau kata sandi utama.</span></div>
     <ul><li>Gunakan kata sandi unik pada setiap layanan.</li><li>Jangan pernah membagikan OTP, PIN, atau kode pemulihan.</li><li>Aktifkan verifikasi dua langkah pada akun media sosialmu.</li></ul><p>Skor keamanan belum dinilai karena login dan verifikasi server belum tersedia.</p>`);
@@ -214,8 +227,223 @@ function showTerms(kind = "Kebijakan Privasi") {
   openDialog(kind, `<p>Versi demo SlidePulse Studio menyimpan perubahan profil dan preferensi hanya selama halaman ini terbuka. Berkas pilihan tidak diunggah ke server.</p><p>Jangan masukkan informasi pembayaran, dokumen identitas, kata sandi, atau data sensitif. Fitur produksi membutuhkan kebijakan resmi, persetujuan yang sah, pengamanan server, dan proses pengaduan.</p><p>Kontak bantuan produksi belum tersedia.</p>`);
 }
 
-function showBrand() {
-  openDialog("Brand Kit", `<p>Identitas SlidePulse: biru elektrik, putih, dan aksen lime. Gunakan warna ini secara konsisten pada kontenmu.</p><label class="field-label">Warna utama<input type="color" value="#0066ff"></label><label class="field-label">Aksen<input type="color" value="#c6ff00"></label><button class="button button-outline button-wide" data-action="download-brand">Unduh panduan warna</button>`);
+function refreshSubtitle(text = $("#video-bullets li.visible")?.textContent || $("#video-title").textContent) {
+  const subtitle = $("#preview-subtitle");
+  subtitle.textContent = text;
+  subtitle.hidden = !$("#subtitle-toggle").checked || !text;
+  const preview = $("#video-preview");
+  preview.classList.toggle("subtitle-small", $("#subtitle-size").value === "small");
+  preview.classList.toggle("subtitle-large", $("#subtitle-size").value === "large");
+  preview.classList.toggle("subtitle-center", $("#subtitle-position").value === "center");
+}
+
+function applyBrand(brand = {}) {
+  const color = /^#[\da-f]{6}$/i.test(brand.color || "") ? brand.color : "#1768f5";
+  const font = ["modern", "elegant", "bold"].includes(brand.font) ? brand.font : "modern";
+  const watermark = typeof brand.watermark === "string" ? brand.watermark.slice(0, 40) : "";
+  document.documentElement.style.setProperty("--brand-accent", color);
+  $("#brand-color").value = color;
+  $("#brand-font").value = font;
+  $("#brand-preview").classList.remove("font-modern", "font-elegant", "font-bold");
+  $("#brand-preview").classList.add(`font-${font}`);
+  $("#brand-preview").style.setProperty("--brand-accent", color);
+  $("#watermark-toggle").checked = Boolean(brand.watermarkEnabled);
+  $("#watermark-text").value = watermark;
+  const previewWatermark = $("#preview-watermark");
+  previewWatermark.textContent = watermark;
+  previewWatermark.hidden = !brand.watermarkEnabled || !watermark;
+  brandLogoData = typeof brand.logo === "string" && brand.logo.startsWith("data:image/") ? brand.logo : "";
+  $("#brand-logo-preview").src = brandLogoData;
+  $("#brand-logo-preview").hidden = !brandLogoData;
+  $("#brand-logo-placeholder").hidden = Boolean(brandLogoData);
+  $(".preview-brand").style.setProperty("--brand-accent", color);
+  if (brandLogoData) {
+    $(".preview-brand").classList.add("has-brand-logo");
+    $(".preview-brand").style.setProperty("--brand-logo-image", `url("${brandLogoData}")`);
+  } else {
+    $(".preview-brand").classList.remove("has-brand-logo");
+    $(".preview-brand").style.removeProperty("--brand-logo-image");
+  }
+}
+
+function readBrandSettings() {
+  try {
+    const saved = localStorage.getItem("slidepulse-brand");
+    if (saved) {
+      const brand = JSON.parse(saved);
+      if (!brand || typeof brand !== "object" || Array.isArray(brand)) throw new TypeError("Format pengaturan brand tidak valid");
+      applyBrand(brand);
+    }
+  } catch (error) {
+    console.warn("Brand lokal tidak dapat dibaca:", error);
+    showToast("Pengaturan brand lokal tidak dapat dibaca");
+  }
+}
+
+function saveBrandSettings() {
+  const brand = {
+    color: $("#brand-color").value,
+    font: $("#brand-font").value,
+    watermarkEnabled: $("#watermark-toggle").checked,
+    watermark: $("#watermark-text").value.trim(),
+    logo: brandLogoData
+  };
+  try {
+    localStorage.setItem("slidepulse-brand", JSON.stringify(brand));
+  } catch (error) {
+    console.warn("Brand tidak dapat disimpan di perangkat:", error);
+    showToast("Penyimpanan lokal penuh atau tidak tersedia; brand belum disimpan");
+    return;
+  }
+  applyBrand(brand);
+  showToast("Brand disimpan di perangkat ini");
+}
+
+function validWalletAmount(value) {
+  const amount = Number(value);
+  return Number.isSafeInteger(amount) && amount >= 10000 && amount <= 10000000 && amount % 1000 === 0;
+}
+
+function demoTopUp() {
+  if (!$("#wallet-method").value) {
+    showToast("Pilih metode pembayaran demo terlebih dahulu");
+    $("#wallet-method").focus();
+    return;
+  }
+  if (!validWalletAmount($("#wallet-amount").value)) {
+    showToast("Masukkan nominal demo Rp10.000–Rp10.000.000");
+    $("#wallet-amount").focus();
+    return;
+  }
+  showToast("Demo saja — tidak ada pembayaran atau transaksi yang dibuat");
+}
+
+function requestDemoWithdrawal() {
+  openDialog("Tarik Dana (demo)", `<p>Penarikan belum tersedia. Tidak ada saldo atau dana sungguhan di wallet ini.</p>
+    <label class="field-label" for="withdraw-amount">Nominal (Rp)<input id="withdraw-amount" type="number" min="10000" max="10000000" step="1000" placeholder="Minimal Rp10.000"></label>
+    <p id="withdraw-status" role="status"></p>`,
+    [{ label: "Batal", action: "close-dialog", style: "button-outline" }, { label: "Periksa (demo)", action: "submit-withdrawal", style: "button-primary" }]);
+}
+
+function submitDemoWithdrawal() {
+  if (!validWalletAmount($("#withdraw-amount").value)) {
+    $("#withdraw-status").textContent = "Nominal demo harus antara Rp10.000 dan Rp10.000.000.";
+    $("#withdraw-amount").focus();
+    return;
+  }
+  $("#withdraw-status").textContent = "Demo saja — tidak ada penarikan atau transaksi yang dibuat.";
+}
+
+function showLiveDuration() {
+  const total = liveElapsed + (liveStartedAt ? Math.floor((Date.now() - liveStartedAt) / 1000) : 0);
+  $("#live-duration").textContent = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function startDemoLive() {
+  const title = $("#live-title").value.trim();
+  if (!title) {
+    showToast("Tulis judul live terlebih dahulu");
+    $("#live-title").focus();
+    return;
+  }
+  if (liveStartedAt) return;
+  liveElapsed = 0;
+  liveStartedAt = Date.now();
+  $("#live-status").innerHTML = '<span class="status-dot is-live"></span>Sedang Live (demo)';
+  $("#live-start").disabled = true;
+  $("#live-stop").disabled = false;
+  showLiveDuration();
+  liveTimer = setInterval(showLiveDuration, 1000);
+  let viewers = 12;
+  liveViewersTimer = setInterval(() => {
+    viewers = Math.max(0, viewers + Math.round(Math.random() * 6) - 2);
+    $("#live-viewers").textContent = String(viewers);
+    const comments = ["Kontennya bermanfaat!", "Halo semuanya 👋", "Semangat terus!", "Suaranya jelas 👍"];
+    const list = $("#live-comments");
+    const item = document.createElement("li");
+    item.textContent = comments[Math.floor(Math.random() * comments.length)];
+    list.prepend(item);
+    while (list.children.length > 4) list.lastElementChild.remove();
+  }, 4000);
+  showToast("Simulasi live dimulai — tidak ada siaran yang dikirim");
+}
+
+function stopDemoLive() {
+  if (liveStartedAt) {
+    liveElapsed += Math.floor((Date.now() - liveStartedAt) / 1000);
+    liveStartedAt = 0;
+  }
+  clearInterval(liveTimer);
+  clearInterval(liveViewersTimer);
+  liveTimer = undefined;
+  liveViewersTimer = undefined;
+  $("#live-status").innerHTML = '<span class="status-dot"></span>Belum Live (demo)';
+  $("#live-start").disabled = false;
+  $("#live-stop").disabled = true;
+  $("#live-viewers").textContent = "0";
+  showLiveDuration();
+  stopMicrophoneTest();
+}
+
+function stopMicrophoneTest() {
+  microphoneRequestId += 1;
+  if (microphoneFrame) cancelAnimationFrame(microphoneFrame);
+  microphoneFrame = undefined;
+  microphoneStream?.getTracks().forEach(track => track.stop());
+  microphoneStream = undefined;
+  if (microphoneContext && microphoneContext.state !== "closed") microphoneContext.close();
+  microphoneContext = undefined;
+  $("#microphone-meter").style.width = "0%";
+  $(".meter-track").setAttribute("aria-valuenow", "0");
+}
+
+async function testMicrophone() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    showToast("Tes mikrofon memerlukan browser HTTPS yang mendukung audio");
+    return;
+  }
+  stopMicrophoneTest();
+  const requestId = microphoneRequestId;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    if (requestId !== microphoneRequestId || $("#live").classList.contains("active") === false) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    microphoneStream = stream;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      stopMicrophoneTest();
+      showToast("Analisis level audio tidak didukung browser ini");
+      return;
+    }
+    microphoneContext = new AudioContextClass();
+    await microphoneContext.resume();
+    if (requestId !== microphoneRequestId) return;
+    const analyser = microphoneContext.createAnalyser();
+    analyser.fftSize = 256;
+    microphoneContext.createMediaStreamSource(microphoneStream).connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    const drawLevel = () => {
+      analyser.getByteTimeDomainData(samples);
+      const level = Math.min(100, Math.round(samples.reduce((sum, sample) => sum + Math.abs(sample - 128), 0) / samples.length * 2.2));
+      $("#microphone-meter").style.width = `${level}%`;
+      $(".meter-track").setAttribute("aria-valuenow", String(level));
+      microphoneFrame = requestAnimationFrame(drawLevel);
+    };
+    drawLevel();
+  } catch (error) {
+    if (requestId !== microphoneRequestId) return;
+    stopMicrophoneTest();
+    showToast(error.name === "NotAllowedError" ? "Izin mikrofon tidak diberikan" : "Mikrofon tidak dapat diakses");
+  }
+}
+
+function setMute(button, mutedLabel, unmutedLabel) {
+  const muted = button.getAttribute("aria-pressed") !== "true";
+  button.setAttribute("aria-pressed", String(muted));
+  button.textContent = muted ? mutedLabel : unmutedLabel;
+  showToast(muted ? "Audio dibisukan (demo)" : "Audio aktif (demo)");
 }
 
 function setVisitorMode() {
@@ -308,9 +536,16 @@ document.addEventListener("click", async event => {
       break;
     case "verification": showVerification(); break;
     case "security": showSecurity(); break;
-    case "wallet": showWallet(); break;
-    case "brand": showBrand(); break;
     case "privacy": showTerms(); break;
+    case "save-brand": saveBrandSettings(); break;
+    case "wallet-topup": demoTopUp(); break;
+    case "wallet-withdraw": requestDemoWithdrawal(); break;
+    case "submit-withdrawal": submitDemoWithdrawal(); break;
+    case "start-live": startDemoLive(); break;
+    case "stop-live": stopDemoLive(); break;
+    case "test-microphone": await testMicrophone(); break;
+    case "mute-audio": setMute(button, "Unmute audio", "Mute audio"); break;
+    case "mute-live": setMute(button, "Unmute audio live", "Mute audio live"); break;
     case "download-brand": saveTextFile("slidepulse-brand-kit.txt", "SlidePulse Studio\nBiru elektrik #0066FF\nBiru terang #00A3FF\nLime #C6FF00\nNavy #08122B"); showToast("Panduan warna diunduh"); break;
     case "install": await installApp(); break;
   }
@@ -336,6 +571,87 @@ dialog.addEventListener("click", event => {
   if (event.target === dialog) closeDialog();
 });
 dialog.addEventListener("close", stopCamera);
+
+$("#brand-color").addEventListener("input", () => applyBrand({
+  color: $("#brand-color").value,
+  font: $("#brand-font").value,
+  watermarkEnabled: $("#watermark-toggle").checked,
+  watermark: $("#watermark-text").value,
+  logo: brandLogoData
+}));
+$("#brand-font").addEventListener("change", () => applyBrand({
+  color: $("#brand-color").value,
+  font: $("#brand-font").value,
+  watermarkEnabled: $("#watermark-toggle").checked,
+  watermark: $("#watermark-text").value,
+  logo: brandLogoData
+}));
+$("#watermark-toggle").addEventListener("change", () => applyBrand({
+  color: $("#brand-color").value,
+  font: $("#brand-font").value,
+  watermarkEnabled: $("#watermark-toggle").checked,
+  watermark: $("#watermark-text").value,
+  logo: brandLogoData
+}));
+$("#watermark-text").addEventListener("input", () => {
+  const watermark = $("#preview-watermark");
+  watermark.textContent = $("#watermark-text").value.trim();
+  watermark.hidden = !$("#watermark-toggle").checked || !watermark.textContent;
+});
+$("#brand-logo-input").addEventListener("change", event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    showToast("Pilih berkas gambar yang valid");
+    return;
+  }
+  if (file.size > 1024 * 1024) {
+    showToast("Ukuran logo maksimal 1 MB");
+    return;
+  }
+  const reader = new FileReader();
+  reader.addEventListener("load", () => {
+    if (typeof reader.result !== "string") {
+      showToast("Logo tidak dapat dibaca");
+      return;
+    }
+    brandLogoData = reader.result;
+    applyBrand({
+      color: $("#brand-color").value,
+      font: $("#brand-font").value,
+      watermarkEnabled: $("#watermark-toggle").checked,
+      watermark: $("#watermark-text").value,
+      logo: brandLogoData
+    });
+  });
+  reader.addEventListener("error", () => showToast("Gagal membaca logo dari perangkat"));
+  reader.readAsDataURL(file);
+});
+$("#subtitle-toggle").addEventListener("change", () => refreshSubtitle());
+$("#subtitle-size").addEventListener("change", () => refreshSubtitle());
+$("#subtitle-position").addEventListener("change", () => refreshSubtitle());
+$("#live-stop").disabled = true;
+$("#thumbnail-input").addEventListener("change", event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    showToast("Pilih berkas gambar yang valid");
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    showToast("Ukuran thumbnail maksimal 5 MB");
+    return;
+  }
+  if (thumbnailUrl) URL.revokeObjectURL(thumbnailUrl);
+  thumbnailUrl = URL.createObjectURL(file);
+  const image = document.createElement("img");
+  image.src = thumbnailUrl;
+  image.alt = "Pratinjau thumbnail live";
+  $("#thumbnail-preview").replaceChildren(image);
+});
+window.addEventListener("pagehide", stopMicrophoneTest);
 
 $("#ratio-select").addEventListener("change", event => {
   const preview = $("#video-preview");
@@ -377,3 +693,5 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 }
 
 renderPlatforms();
+readBrandSettings();
+refreshSubtitle();
