@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#08122b">
+    <meta name="description" content="Buat preview naskah dan siapkan paket konten dengan SlidePulse Studio.">
+    <title>SlidePulse Studio</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#home" data-tab="home" aria-label="SlidePulse Studio, beranda">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span>SlidePulse <small>STUDIO</small></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="icon-button" type="button" data-action="notifications" aria-label="Notifikasi">♧</button>
+        <button class="avatar avatar-small" type="button" data-action="profile" aria-label="Buka profil">KS</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="page active" id="home" aria-labelledby="home-heading">
+        <div class="welcome-card">
+          <div class="welcome-copy">
+            <p class="eyebrow">RUANG KREATOR</p>
+            <h1 id="home-heading">Ide bagus layak <span>jadi karya.</span></h1>
+            <p>Ubah naskah jadi preview, lalu siapkan konten untuk dibagikan.</p>
+            <button class="button button-lime" type="button" data-action="create">＋ Mulai konten baru</button>
+          </div>
+          <div class="welcome-art" aria-hidden="true">
+            <div class="art-card art-card-back">IDE<br><span>→</span></div>
+            <div class="art-card art-card-front"><span class="art-play">▶</span><b>JADI<br>KARYA</b><i></i></div>
+            <span class="art-spark">✳</span>
+          </div>
+        </div>
+
+        <div class="section-heading">
+          <div><p class="eyebrow">MULAI DARI SINI</p><h2>Studio kamu</h2></div>
+          <span class="demo-pill">DEMO</span>
+        </div>
+        <div class="quick-grid">
+          <button class="quick-card" type="button" data-tab="preview"><span class="quick-icon icon-blue">▣</span><b>Preview naskah</b><small>Lihat ide jadi slide</small></button>
+          <button class="quick-card" type="button" data-tab="platforms"><span class="quick-icon icon-lime">↗</span><b>Platform</b><small>Siapkan paket manual</small></button>
+          <button class="quick-card" type="button" data-action="live"><span class="quick-icon icon-purple">◉</span><b>Pratinjau Live</b><small>Kamera lokal di perangkat</small></button>
+          <button class="quick-card" type="button" data-action="install"><span class="quick-icon icon-orange">↓</span><b>Pasang aplikasi</b><small>Tambahkan ke layar utama</small></button>
+        </div>
+
+        <div class="section-heading recent-heading">
+          <div><p class="eyebrow">TERAKHIR DIBUKA</p><h2>Konten terbaru</h2></div>
+          <button class="text-button" type="button" data-tab="preview">Lihat preview →</button>
+        </div>
+        <article class="recent-card">
+          <div class="recent-thumb" aria-hidden="true"><span>▶</span></div>
+          <div class="recent-copy"><b id="recent-title">Belum ada konten</b><p id="recent-description">Mulai dengan menulis naskah atau memilih berkas dari perangkatmu.</p></div>
+          <button class="icon-button" type="button" data-tab="preview" aria-label="Buka preview">→</button>
+        </article>
+
+        <section class="promo" aria-label="Tips kreator">
+          <div class="ad-track">
+            <article class="ad-slide"><span class="promo-symbol">✳</span><div><p class="eyebrow">TIPS KREATOR · 01</p><b>Satu ide, banyak cara bercerita.</b><small>Mulai dari poin sederhana dan buat alur yang jelas.</small></div></article>
+            <article class="ad-slide"><span class="promo-symbol">↗</span><div><p class="eyebrow">TIPS KREATOR · 02</p><b>Kenali audiensmu.</b><small>Sesuaikan gaya konten dengan platform pilihanmu.</small></div></article>
+            <article class="ad-slide"><span class="promo-symbol">▶</span><div><p class="eyebrow">TIPS KREATOR · 03</p><b>Konsisten lebih penting.</b><small>Bangun kebiasaan berkarya, satu konten setiap kali.</small></div></article>
+          </div>
+          <div class="ad-dots" aria-label="Pilih tips">
+            <button class="selected" type="button" aria-label="Tips 1"></button>
+            <button type="button" aria-label="Tips 2"></button>
+            <button type="button" aria-label="Tips 3"></button>
+          </div>
+        </section>
+      </section>
+
+      <section class="page" id="preview" aria-labelledby="preview-heading">
+        <div class="page-heading"><p class="eyebrow">RUANG EDITOR</p><h1 id="preview-heading">Preview konten</h1><p>Tulis poin-poin utama untuk melihat contoh slide.</p></div>
+        <div class="editor-layout">
+          <section class="panel script-panel">
+            <label class="field-label" for="script-input">Naskah <span>Judul di baris pertama</span></label>
+            <textarea id="script-input" rows="8" placeholder="Contoh:&#10;Cara merawat tanaman&#10;Pilih pot dengan drainase&#10;Siram saat tanah mulai kering"></textarea>
+            <div class="editor-actions"><button class="button button-primary" type="button" data-action="update-preview">Perbarui preview</button><button class="button button-outline" type="button" data-action="create">Pilih berkas</button></div>
+            <div class="field-row">
+              <label class="field-label" for="ratio-select">Rasio<select id="ratio-select"><option value="916">Vertikal 9:16</option><option value="169">Lanskap 16:9</option><option value="11">Kotak 1:1</option></select></label>
+              <label class="field-label" for="theme-select">Tema<select id="theme-select"><option value="modern">Modern</option><option value="edu">Edukasi</option><option value="gold">Gold</option></select></label>
+            </div>
+          </section>
+          <section class="preview-column">
+            <div id="video-preview" class="video-preview ratio-916 theme-modern">
+              <div class="preview-brand"><span class="brand-mark">S</span><span>SLIDEPULSE</span></div>
+              <div class="slide-content"><p class="slide-label">CERITA BARU</p><h2 id="video-title">Ubah idemu<br>jadi karya.</h2><ul id="video-bullets"><li class="visible">Buat dengan langkah sederhana</li><li>Bagikan ke lebih banyak orang</li><li>Mulai dari satu ide</li></ul></div>
+              <div class="preview-footer"><span id="mini-title">Ubah idemu jadi karya.</span><span class="preview-bars"><i></i><i></i><i></i></span></div>
+            </div>
+            <div class="play-row"><span id="karaoke" aria-live="polite">Preview animasi contoh</span><button class="play-button" id="play-button" type="button" data-action="play" aria-label="Putar preview">▶</button></div>
+          </section>
+        </div>
+        <div class="notice notice-blue"><b>Preview demo</b><span>Animasi ini contoh tampilan lokal. Belum ada video yang dirender atau diunggah.</span></div>
+      </section>
+
+      <section class="page" id="platforms" aria-labelledby="platforms-heading">
+        <div class="page-heading"><p class="eyebrow">DISTRIBUSI KONTEN</p><h1 id="platforms-heading">Platform</h1><p>Siapkan materi untuk dibagikan secara manual.</p></div>
+        <div class="notice notice-blue"><b>Belum terhubung</b><span>Integrasi OAuth dan publikasi otomatis belum tersedia. Jangan masukkan kata sandi atau token akun.</span></div>
+        <div id="platform-list" class="platform-list"></div>
+        <section class="panel pack-panel">
+          <div class="section-heading"><div><p class="eyebrow">PAKET KONTEN</p><h2>Siapkan caption</h2></div><span class="quick-icon icon-lime">✎</span></div>
+          <label class="field-label" for="caption-input">Caption<textarea id="caption-input" rows="4" placeholder="Tulis caption untuk kontenmu"></textarea></label>
+          <label class="field-label" for="hashtag-input">Tagar<input id="hashtag-input" placeholder="#kreator #konten"></label>
+          <label class="field-label" for="affiliate-link">Tautan produk (opsional)<input id="affiliate-link" type="url" placeholder="https://contoh.com/produk"></label>
+          <button class="button button-lime" type="button" data-action="prepare-pack">Unduh paket konten</button>
+          <p id="status-log" class="status-log" aria-live="polite">Belum ada paket yang dibuat.</p>
+        </section>
+      </section>
+
+      <section class="page" id="profile" aria-labelledby="profile-heading">
+        <div class="page-heading"><p class="eyebrow">AKUN DEMO</p><h1 id="profile-heading">Profil kreator</h1><p>Informasi profil contoh, hanya tersimpan di memori halaman ini.</p></div>
+        <section class="profile-card panel">
+          <div class="profile-top"><div class="avatar avatar-large">KS</div><div><span id="profile-badge" class="demo-pill">PROFIL KREATOR</span><h2 id="profile-name">Kang Sudirman</h2><p id="profile-handle">@slidepulse</p></div></div>
+          <p id="profile-bio" class="profile-bio">Owner &amp; Founder SlidePulse Studio · Bandung, Indonesia</p>
+          <div class="profile-actions"><button class="button button-primary" type="button" data-action="edit-profile">Edit profil</button><button class="button button-outline" type="button" data-action="view-profile">Lihat sebagai pengunjung</button></div>
+        </section>
+        <div class="section-heading"><div><p class="eyebrow">PREFERENSI</p><h2>Pengaturan &amp; bantuan</h2></div></div>
+        <div class="settings-list">
+          <button type="button" data-action="verification"><span>✓</span><b>Checklist profil</b><i>›</i></button>
+          <button type="button" data-action="security"><span>⌑</span><b>Pusat keamanan</b><i>›</i></button>
+          <button type="button" data-action="wallet"><span>◈</span><b>Cara duit bekerja</b><i>›</i></button>
+          <button type="button" data-action="brand"><span>✳</span><b>Brand kit</b><i>›</i></button>
+          <button type="button" data-action="privacy"><span>▤</span><b>Kebijakan privasi</b><i>›</i></button>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Navigasi utama">
+      <button class="nav-item active" type="button" data-tab="home"><span>⌂</span>Beranda</button>
+      <button class="nav-item" type="button" data-tab="preview"><span>▣</span>Preview</button>
+      <button class="nav-item create-nav" type="button" data-action="create" aria-label="Buat konten"><span>＋</span></button>
+      <button class="nav-item" type="button" data-tab="platforms"><span>↗</span>Platform</button>
+      <button class="nav-item" type="button" data-tab="profile"><span>◉</span>Profil</button>
+    </nav>
+
+    <input id="file-input" class="visually-hidden" type="file" accept="video/*,.pdf,.ppt,.pptx,.odp">
+    <dialog id="app-dialog" aria-labelledby="dialog-title">
+      <div class="dialog-shell">
+        <div class="dialog-header"><h2 id="dialog-title"></h2><button class="icon-button" type="button" data-action="close-dialog" aria-label="Tutup dialog">×</button></div>
+        <div id="dialog-content" class="dialog-content"></div>
+        <div id="dialog-actions" class="dialog-actions"></div>
+      </div>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
