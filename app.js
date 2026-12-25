@@ -22,15 +22,17 @@ let microphoneContext;
 let microphoneFrame;
 let microphoneRequestId = 0;
 let thumbnailUrl;
+const SHARE_QUEUE_KEY = "slidepulse-share-queue";
+let shareQueue;
 
 const platforms = [
-  ["YouTube Shorts & Video", "▶", "Buat Shorts atau video panjang"],
-  ["TikTok", "♪", "Video pendek"],
-  ["Instagram Reels", "◎", "Reels dan video"],
-  ["Facebook Reels & Video", "f", "Reels dan video"],
-  ["Threads", "@", "Teks dan media"],
-  ["Shopee Video", "S", "Paket siap unggah manual"],
-  ["SnackVideo", "s", "Paket siap unggah manual"]
+  ["youtube", "YouTube Shorts & Video", "▶", "Buat Shorts atau video panjang", "https://studio.youtube.com/"],
+  ["tiktok", "TikTok", "♪", "Video pendek", "https://www.tiktok.com/upload"],
+  ["instagram", "Instagram Reels", "◎", "Reels dan video", "https://www.instagram.com/"],
+  ["facebook", "Facebook Reels & Video", "f", "Reels dan video", "https://www.facebook.com/reels/create/"],
+  ["threads", "Threads", "@", "Teks dan media", "https://www.threads.net/"],
+  ["shopee", "Shopee Video", "S", "Buka situs/aplikasi resmi", "https://shopee.co.id/"],
+  ["snackvideo", "SnackVideo", "s", "Buka situs/aplikasi resmi", "https://www.snackvideo.com/"]
 ];
 
 function showToast(message) {
@@ -54,12 +56,181 @@ function setTab(tab) {
 }
 
 function renderPlatforms() {
-  $("#platform-list").innerHTML = platforms.map(([name, icon, subtitle], index) => `
+  $("#platform-list").innerHTML = platforms.map(([id, name, icon, subtitle], index) => `
     <article class="platform-card">
       <span class="platform-logo" aria-hidden="true">${icon}</span>
-      <div class="platform-details"><b>${name}</b><small>${subtitle} · belum dihubungkan</small></div>
-      <button class="platform-action" data-platform="${index}">${index > 4 ? "Paket" : "Hubungkan"}</button>
+      <div class="platform-details"><b>${name}</b><small>${subtitle} · OAuth belum tersedia</small></div>
+      <button class="platform-action" type="button" data-platform="${index}" aria-label="Buka opsi manual ${name}">Opsi manual</button>
     </article>`).join("");
+  $("#share-platform-options").innerHTML = platforms.map(([id, name]) => `
+    <label class="share-platform-option"><input type="checkbox" value="${id}" checked><span>${name}</span></label>`).join("");
+}
+
+function getShareText() {
+  const caption = $("#caption-input").value.trim();
+  const tags = $("#hashtag-input").value.trim();
+  return { caption, tags, text: [caption, tags].filter(Boolean).join("\n\n") };
+}
+
+function saveShareQueue() {
+  try {
+    localStorage.setItem(SHARE_QUEUE_KEY, JSON.stringify(shareQueue));
+    return true;
+  } catch (error) {
+    $("#queue-feedback").textContent = "Status antrean tidak dapat disimpan di perangkat ini. Pastikan penyimpanan browser diizinkan.";
+    console.warn("Status antrean berbagi gagal disimpan:", error);
+    return false;
+  }
+}
+
+function restoreShareQueue() {
+  try {
+    const saved = localStorage.getItem(SHARE_QUEUE_KEY);
+    if (!saved) return;
+    const parsed = JSON.parse(saved);
+    if (!Array.isArray(parsed.items) || typeof parsed.title !== "string" || typeof parsed.text !== "string") {
+      throw new Error("Format antrean tidak valid");
+    }
+    const validIds = new Set(platforms.map(([id]) => id));
+    const validStatuses = new Set(["Belum", "Sedang Dibuka", "Selesai", "Dilewati"]);
+    const items = parsed.items.filter(item => validIds.has(item.id) && validStatuses.has(item.status));
+    if (!items.length) throw new Error("Antrean tidak berisi platform yang valid");
+    shareQueue = { title: parsed.title, text: parsed.text, items };
+    renderShareQueue();
+  } catch (error) {
+    $("#queue-feedback").textContent = "Antrean tersimpan tidak dapat dibaca. Buat antrean baru untuk melanjutkan.";
+    console.warn("Antrean berbagi tersimpan tidak valid:", error);
+  }
+}
+
+function renderShareQueue() {
+  const queue = $("#share-queue");
+  if (!shareQueue) {
+    queue.hidden = true;
+    return;
+  }
+  queue.hidden = false;
+  const active = shareQueue.items.find(item => item.status === "Sedang Dibuka");
+  const next = shareQueue.items.find(item => item.status === "Belum");
+  $("#share-queue-list").innerHTML = shareQueue.items.map((item, index) => {
+    const platform = platforms.find(([id]) => id === item.id);
+    return `<li class="queue-item${item.status === "Sedang Dibuka" ? " is-active" : ""}"><span class="queue-number">${index + 1}</span><b>${platform[1]}</b><span class="queue-status status-${item.status === "Belum" ? "pending" : item.status === "Sedang Dibuka" ? "active" : item.status === "Selesai" ? "done" : "skipped"}">${item.status}</span></li>`;
+  }).join("");
+  $("#open-next-platform").textContent = next ? `Buka Berikutnya: ${platforms.find(([id]) => id === next.id)[1]}` : "Antrean Selesai";
+  $("#open-next-platform").disabled = !next || Boolean(active);
+  $("#complete-current-platform").disabled = !active;
+  $("#skip-current-platform").disabled = !active;
+  if (!$("#queue-feedback").textContent) {
+    $("#queue-feedback").textContent = active
+      ? "Selesaikan atau lewati platform yang sedang dibuka sebelum lanjut."
+      : next ? "Caption dan tagar disalin otomatis saat membuka platform berikutnya." : "Semua platform dalam antrean sudah diproses.";
+  }
+}
+
+function copyQueueCaption() {
+  if (!navigator.clipboard?.writeText) {
+    $("#queue-feedback").textContent = "Clipboard tidak tersedia. Salin caption dari Paket Konten secara manual.";
+    return;
+  }
+  navigator.clipboard.writeText(shareQueue.text).then(() => {
+    $("#queue-feedback").textContent = "Caption dan tagar disalin. Tempelkan ke kolom posting platform.";
+  }).catch(error => {
+    $("#queue-feedback").textContent = "Caption tidak dapat disalin otomatis. Salin dari Paket Konten sebelum posting.";
+    console.warn("Caption gagal disalin ke clipboard:", error);
+  });
+}
+
+function startShareQueue() {
+  const { caption, tags, text } = getShareText();
+  if (!caption) {
+    $("#queue-feedback").textContent = "Caption masih kosong. Isi kolom Caption di Paket Konten sebelum membuat antrean.";
+    $("#caption-input").setAttribute("aria-invalid", "true");
+    $("#caption-input").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("#caption-input").focus({ preventScroll: true });
+    showToast("Isi caption terlebih dahulu");
+    return;
+  }
+  $("#caption-input").removeAttribute("aria-invalid");
+  const selectedIds = $$("#share-platform-options input:checked").map(input => input.value);
+  if (!selectedIds.length) {
+    $("#queue-feedback").textContent = "Pilih minimal satu platform untuk membuat antrean.";
+    showToast("Belum ada platform yang dipilih");
+    return;
+  }
+  const title = $("#content-title-input").value.trim() || $("#video-title").textContent.replace(/\s+/g, " ").trim();
+  shareQueue = { title, text: [caption, tags].filter(Boolean).join("\n\n"), items: selectedIds.map(id => ({ id, status: "Belum" })) };
+  const saved = saveShareQueue();
+  $("#queue-feedback").textContent = saved
+    ? "Antrean tersimpan di perangkat ini."
+    : "Antrean aktif untuk sesi ini, tetapi statusnya tidak dapat disimpan. Izinkan penyimpanan browser.";
+  renderShareQueue();
+  if (currentFile && /^(image|video)\//.test(currentFile.type) && navigator.canShare && navigator.share) {
+    try {
+      if (navigator.canShare({ files: [currentFile] })) {
+        navigator.share({ files: [currentFile], title, text: shareQueue.text }).then(
+          () => { $("#queue-feedback").textContent = "Panel berbagi perangkat ditutup. Antrean tetap tersimpan; tandai platform sesuai tindakanmu."; },
+          error => {
+            if (error.name === "AbortError") {
+              $("#queue-feedback").textContent = "Panel berbagi ditutup. Antrean tetap tersimpan untuk dilanjutkan manual.";
+            } else {
+              $("#queue-feedback").textContent = "Panel berbagi file gagal dibuka. Gunakan antrean unggah manual di bawah.";
+              console.warn("Berbagi file perangkat gagal:", error);
+            }
+          }
+        );
+      }
+    } catch (error) {
+      console.warn("File ini tidak dapat dibagikan melalui panel perangkat:", error);
+    }
+  }
+  copyQueueCaption();
+  renderShareQueue();
+  $("#share-queue").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function openNextPlatform() {
+  if (shareQueue.items.some(item => item.status === "Sedang Dibuka")) return;
+  const next = shareQueue.items.find(item => item.status === "Belum");
+  if (!next) return;
+  const platform = platforms.find(([id]) => id === next.id);
+  const opened = window.open(platform[4], "_blank");
+  if (!opened) {
+    $("#queue-feedback").textContent = "Browser memblokir tab baru. Izinkan pop-up untuk membuka halaman resmi platform.";
+    copyQueueCaption();
+    return;
+  }
+  opened.opener = null;
+  next.status = "Sedang Dibuka";
+  const saved = saveShareQueue();
+  $("#queue-feedback").textContent = saved
+    ? `${platform[1]} sedang dibuka. Caption disalin; konfirmasi posting langsung di aplikasi resmi.`
+    : `${platform[1]} sedang dibuka, tetapi status antrean tidak dapat disimpan.`;
+  copyQueueCaption();
+  renderShareQueue();
+}
+
+function finishCurrentPlatform(status) {
+  const active = shareQueue?.items.find(item => item.status === "Sedang Dibuka");
+  if (!active) return;
+  active.status = status;
+  const saved = saveShareQueue();
+  $("#queue-feedback").textContent = !saved
+    ? "Status berubah untuk sesi ini, tetapi tidak dapat disimpan di perangkat."
+    : status === "Selesai"
+    ? "Platform ditandai selesai. Buka platform berikutnya untuk melanjutkan."
+    : "Platform dilewati. Buka platform berikutnya untuk melanjutkan.";
+  renderShareQueue();
+}
+
+function retryShareQueue() {
+  if (!shareQueue) return;
+  shareQueue.items.forEach(item => item.status = "Belum");
+  const saved = saveShareQueue();
+  $("#queue-feedback").textContent = saved
+    ? "Antrean diulang. Buka platform pertama untuk mulai lagi."
+    : "Antrean diulang untuk sesi ini, tetapi statusnya tidak dapat disimpan di perangkat.";
+  renderShareQueue();
+  copyQueueCaption();
 }
 
 function openDialog(title, content, actions = [{ label: "Tutup", action: "close-dialog", style: "button-outline" }]) {
@@ -84,8 +255,8 @@ function closeDialog() {
 }
 
 function createDialog() {
-  openDialog("Mulai konten baru", `<p>Pilih bahan dari HP atau mulai dengan menulis naskah. Berkas tetap di perangkatmu pada demo ini.</p>
-    <label class="field-label">Pilih video, PDF, PPT, atau PPTX<input id="dialog-file" type="file" accept="video/*,.pdf,.ppt,.pptx,.odp"></label>
+  openDialog("Mulai konten baru", `<p>Pilih video, gambar, PDF, PPT, atau mulai dengan menulis naskah. Berkas tetap di perangkatmu pada demo ini.</p>
+    <label class="field-label">Pilih video, gambar, PDF, PPT, atau PPTX<input id="dialog-file" type="file" accept="video/*,image/*,.pdf,.ppt,.pptx,.odp"></label>
     <label class="field-label">Atau tulis naskah<textarea id="dialog-script" rows="4" placeholder="Judul, lalu satu poin di setiap baris"></textarea></label>`,
     [{ label: "Pilih Berkas", action: "choose-file", style: "button-outline" }, { label: "Buat Preview", action: "make-preview", style: "button-lime" }]);
 }
@@ -142,6 +313,7 @@ function saveTextFile(filename, text) {
 }
 
 function preparePack() {
+  const title = $("#content-title-input").value.trim() || $("#video-title").textContent.replace(/\s+/g, " ").trim();
   const caption = $("#caption-input").value.trim();
   const tags = $("#hashtag-input").value.trim();
   const affiliate = $("#affiliate-link").value.trim();
@@ -150,7 +322,7 @@ function preparePack() {
     $("#affiliate-link").focus();
     return;
   }
-  const pack = `SLIDEPULSE STUDIO — PAKET KONTEN\n\nCaption:\n${caption}\n\nTagar:\n${tags}${affiliate ? `\n\nLink produk:\n${affiliate}` : ""}${currentFile ? `\n\nBahan video/presentasi terpilih di perangkat: ${currentFile.name}\nCatatan: file media tidak disalin ke paket teks.` : ""}\n\nStatus: disiapkan untuk dibagikan manual. Belum dipublikasikan ke platform.\n`;
+  const pack = `SLIDEPULSE STUDIO — PAKET KONTEN\n\nJudul:\n${title}\n\nCaption:\n${caption}\n\nTagar:\n${tags}${affiliate ? `\n\nLink produk:\n${affiliate}` : ""}${currentFile ? `\n\nBahan media terpilih di perangkat: ${currentFile.name}\nCatatan: file media tidak disalin ke paket teks.` : ""}\n\nStatus: disiapkan untuk dibagikan manual. Belum dipublikasikan ke platform.\n`;
   saveTextFile("slidepulse-paket-konten.txt", pack);
   $("#status-log").textContent = `Paket caption dibuat pada ${new Date().toLocaleTimeString("id-ID")}. Belum dipublikasikan.`;
   showToast("Paket konten diunduh");
@@ -478,14 +650,11 @@ document.addEventListener("click", async event => {
   const platformButton = event.target.closest("[data-platform]");
   if (platformButton) {
     const index = Number(platformButton.dataset.platform);
-    const name = platforms[index][0];
-    if (index > 4) {
-      $("#caption-input").focus();
-      openDialog(`Paket ${name}`, `<p>Siapkan berkas caption lalu unggah manual di aplikasi ${name}. Pengiriman otomatis belum tersedia dan tidak ada akun yang dihubungkan.</p>`,
-        [{ label: "Siapkan paket", action: "prepare-pack", style: "button-lime" }, { label: "Tutup", action: "close-dialog", style: "button-outline" }]);
-    } else {
-      openDialog(`Hubungkan ${name}`, `<p>Integrasi OAuth resmi belum disiapkan. Jangan masukkan kata sandi atau token akun di aplikasi ini.</p><p>Untuk publikasi otomatis diperlukan persetujuan API dari platform, server aman, dan konfigurasi OAuth. Kamu tetap dapat menyiapkan paket caption untuk unggah manual.</p>`);
-    }
+    const platform = platforms[index];
+    if (!platform) return;
+    const [id, name, , , url] = platform;
+    openDialog(`Opsi manual ${name}`, `<p>SlidePulse tidak terhubung ke akun ${name}. Buka halaman resmi untuk melanjutkan unggah atau berbagi secara manual.</p><p>Publikasi otomatis penuh memerlukan OAuth resmi dan backend aman. Jangan masukkan kata sandi, OTP, token, cookie, stream key, atau kredensial apa pun.</p>`,
+      [{ label: "Unduh Paket Konten", action: "prepare-pack", style: "button-lime" }, { label: `Buka ${name}`, action: `open-platform-${id}`, style: "button-primary" }, { label: "Tutup", action: "close-dialog", style: "button-outline" }]);
     return;
   }
   const button = event.target.closest("[data-action]");
@@ -505,6 +674,32 @@ document.addEventListener("click", async event => {
     case "update-preview": updatePreview($("#script-input").value); break;
     case "play": playPreview(); break;
     case "prepare-pack": preparePack(); break;
+    case "select-all-platforms": $$("#share-platform-options input").forEach(input => input.checked = true); break;
+    case "clear-platforms": $$("#share-platform-options input").forEach(input => input.checked = false); break;
+    case "start-share-queue": startShareQueue(); break;
+    case "open-next-platform": openNextPlatform(); break;
+    case "complete-current-platform": finishCurrentPlatform("Selesai"); break;
+    case "skip-current-platform": finishCurrentPlatform("Dilewati"); break;
+    case "retry-share-queue": retryShareQueue(); break;
+    case "open-platform-youtube":
+    case "open-platform-tiktok":
+    case "open-platform-instagram":
+    case "open-platform-facebook":
+    case "open-platform-threads":
+    case "open-platform-shopee":
+    case "open-platform-snackvideo": {
+      const id = button.dataset.action.replace("open-platform-", "");
+      const platform = platforms.find(item => item[0] === id);
+      if (!platform) break;
+      const opened = window.open(platform[4], "_blank");
+      if (opened) {
+        opened.opener = null;
+        closeDialog();
+      } else {
+        showToast("Browser memblokir tab baru. Izinkan pop-up untuk membuka situs resmi.");
+      }
+      break;
+    }
     case "live": liveDialog(); break;
     case "start-camera": await startCamera(); break;
     case "close-dialog": closeDialog(); break;
@@ -556,7 +751,7 @@ function handleFileSelection(event) {
   if (!file) return;
   currentFile = file;
   $("#recent-title").textContent = file.name;
-  $("#recent-description").textContent = `Berkas dipilih di perangkat: ${file.name}. PPT/PDF belum dikonversi otomatis; gunakan naskah untuk preview.`;
+  $("#recent-description").textContent = `Berkas dipilih di perangkat: ${file.name}. Berkas tidak diunggah otomatis; gunakan antrean berbagi untuk menyiapkannya.`;
   $("#script-input").value = file.name.replace(/\.[^.]+$/, "");
   if (dialog.open) closeDialog();
   showToast("Berkas dipilih di perangkat");
@@ -693,5 +888,6 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 }
 
 renderPlatforms();
+restoreShareQueue();
 readBrandSettings();
 refreshSubtitle();

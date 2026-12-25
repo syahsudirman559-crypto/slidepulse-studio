@@ -134,11 +134,33 @@
       </section>
 
       <section class="page" id="platforms" aria-labelledby="platforms-heading">
+        <section class="panel share-panel" aria-labelledby="share-heading">
+          <div class="section-heading"><div><p class="eyebrow">DISTRIBUSI SEKALI LANGKAH</p><h2 id="share-heading">Bagikan ke Semua</h2></div><span class="share-mark" aria-hidden="true">↗</span></div>
+          <p class="share-intro">Pilih tujuan, siapkan antrean, lalu konfirmasi setiap posting di aplikasi resmi.</p>
+          <div class="share-selection-actions">
+            <button class="text-button" type="button" data-action="select-all-platforms">Pilih Semua</button>
+            <button class="text-button" type="button" data-action="clear-platforms">Kosongkan</button>
+          </div>
+          <div id="share-platform-options" class="share-platform-options"></div>
+          <button class="button button-share" type="button" data-action="start-share-queue">Bagikan ke Semua Sekarang</button>
+          <p class="share-disclosure">Berbagi otomatis penuh memerlukan OAuth resmi dan backend aman. Saat ini, kamu tetap menekan Posting di tiap aplikasi. Status antrean, judul, caption, dan tagar disimpan di localStorage perangkat ini. SlidePulse tidak meminta kata sandi, OTP, token, cookie, atau kredensial.</p>
+          <section id="share-queue" class="share-queue" aria-labelledby="queue-heading" hidden>
+            <div class="queue-heading"><div><p class="eyebrow">ANTREAN BERBAGI</p><h3 id="queue-heading">Langkah demi langkah</h3></div><button class="button button-outline button-small" type="button" data-action="retry-share-queue">Ulangi Antrean</button></div>
+            <p id="queue-feedback" class="queue-feedback" aria-live="polite"></p>
+            <ol id="share-queue-list" class="share-queue-list"></ol>
+            <div class="queue-actions">
+              <button id="open-next-platform" class="button button-primary queue-open-button" type="button" data-action="open-next-platform" disabled>Buka Berikutnya</button>
+              <button id="complete-current-platform" class="button button-lime" type="button" data-action="complete-current-platform" disabled>Tandai Selesai</button>
+              <button id="skip-current-platform" class="button button-outline" type="button" data-action="skip-current-platform" disabled>Lewati</button>
+            </div>
+          </section>
+        </section>
         <div class="page-heading"><p class="eyebrow">DISTRIBUSI KONTEN</p><h1 id="platforms-heading">Platform</h1><p>Siapkan materi untuk dibagikan secara manual.</p></div>
-        <div class="notice notice-blue"><b>Belum terhubung</b><span>Integrasi OAuth dan publikasi otomatis belum tersedia. Jangan masukkan kata sandi atau token akun.</span></div>
+        <div class="notice notice-blue"><b>Belum terhubung</b><span>Integrasi OAuth belum tersedia. Tombol platform hanya membuka halaman resmi untuk unggah manual; tidak ada akun yang dianggap terhubung.</span></div>
         <div id="platform-list" class="platform-list"></div>
         <section class="panel pack-panel">
           <div class="section-heading"><div><p class="eyebrow">PAKET KONTEN</p><h2>Siapkan caption</h2></div><span class="quick-icon icon-lime">✎</span></div>
+          <label class="field-label" for="content-title-input">Judul <span>Otomatis dari preview jika kosong</span><input id="content-title-input" maxlength="120" placeholder="Judul konten"></label>
           <label class="field-label" for="caption-input">Caption<textarea id="caption-input" rows="4" placeholder="Tulis caption untuk kontenmu"></textarea></label>
           <label class="field-label" for="hashtag-input">Tagar<input id="hashtag-input" placeholder="#kreator #konten"></label>
           <label class="field-label" for="affiliate-link">Tautan produk (opsional)<input id="affiliate-link" type="url" placeholder="https://contoh.com/produk"></label>
@@ -234,7 +256,7 @@
       <button class="nav-item" type="button" data-tab="profile"><span>◉</span>Profil</button>
     </nav>
 
-    <input id="file-input" class="visually-hidden" type="file" accept="video/*,.pdf,.ppt,.pptx,.odp">
+    <input id="file-input" class="visually-hidden" type="file" accept="video/*,image/*,.pdf,.ppt,.pptx,.odp">
     <dialog id="app-dialog" aria-labelledby="dialog-title">
       <div class="dialog-shell">
         <div class="dialog-header"><h2 id="dialog-title"></h2><button class="icon-button" type="button" data-action="close-dialog" aria-label="Tutup dialog">×</button></div>
