@@ -22,7 +22,10 @@ let microphoneRequestId = 0;
 let thumbnailUrl;
 const SHARE_QUEUE_KEY = "slidepulse-share-queue";
 const LIVE_STATE_KEY = "slidepulse-live-studio";
+const LIVE_SESSION_HISTORY_KEY = "slidepulse-live-session-history";
 let shareQueue;
+let liveSessionHistory = [];
+let liveSessionFeedback = "";
 const livePlatforms = [
   ["youtube", "YouTube", "https://studio.youtube.com/"],
   ["tiktok", "TikTok", "https://www.tiktok.com/live/creator-center"],
@@ -37,7 +40,9 @@ let liveState = {
   startedAt: 0,
   elapsed: 0,
   title: "",
-  description: ""
+  description: "",
+  activeTitle: "",
+  activePlatforms: []
 };
 let liveQueueMessage = "";
 
@@ -121,11 +126,86 @@ function restoreLiveState() {
       startedAt: Number.isFinite(parsed.startedAt) ? parsed.startedAt : 0,
       elapsed: Number.isFinite(parsed.elapsed) && parsed.elapsed >= 0 ? parsed.elapsed : 0,
       title: typeof parsed.title === "string" ? parsed.title.slice(0, 100) : "",
-      description: typeof parsed.description === "string" ? parsed.description.slice(0, 500) : ""
+      description: typeof parsed.description === "string" ? parsed.description.slice(0, 500) : "",
+      activeTitle: typeof parsed.activeTitle === "string" ? parsed.activeTitle.slice(0, 100) : (restoredRunning ? (typeof parsed.title === "string" ? parsed.title.slice(0, 100) : "") : ""),
+      activePlatforms: Array.isArray(parsed.activePlatforms)
+        ? [...new Set(parsed.activePlatforms.filter(id => validIds.has(id)))]
+        : (restoredRunning ? selected : [])
     };
   } catch (error) {
     liveQueueMessage = "Status live tersimpan tidak dapat dibaca. Pilihan bawaan dipulihkan.";
     console.warn("Status live tersimpan tidak valid:", error);
+  }
+}
+
+function restoreLiveSessionHistory() {
+  try {
+    const saved = localStorage.getItem(LIVE_SESSION_HISTORY_KEY);
+    if (!saved) return;
+    const parsed = JSON.parse(saved);
+    if (!Array.isArray(parsed)) throw new Error("Format riwayat sesi tidak valid");
+    const validIds = new Set(livePlatforms.map(([id]) => id));
+    liveSessionHistory = parsed
+      .filter(session => session && typeof session.title === "string" && Array.isArray(session.platforms)
+        && Number.isFinite(session.duration) && session.duration >= 0
+        && Number.isFinite(session.stoppedAt) && session.stoppedAt > 0)
+      .map(session => ({
+        title: session.title.slice(0, 100),
+        platforms: [...new Set(session.platforms.filter(id => validIds.has(id)))],
+        duration: Math.floor(session.duration),
+        stoppedAt: session.stoppedAt
+      }))
+      .slice(0, 5);
+  } catch (error) {
+    liveSessionFeedback = "Riwayat sesi tersimpan tidak dapat dibaca.";
+    console.warn("Riwayat sesi live tidak valid:", error);
+  }
+}
+
+function saveLiveSessionHistory() {
+  try {
+    localStorage.setItem(LIVE_SESSION_HISTORY_KEY, JSON.stringify(liveSessionHistory));
+    liveSessionFeedback = "";
+    return true;
+  } catch (error) {
+    liveSessionFeedback = "Riwayat sesi tidak dapat disimpan di perangkat ini.";
+    console.warn("Riwayat sesi live gagal disimpan:", error);
+    return false;
+  }
+}
+
+function renderLiveSessionHistory() {
+  const list = $("#live-session-list");
+  list.replaceChildren();
+  $("#clear-live-session-history").disabled = liveSessionHistory.length === 0;
+  $("#live-session-feedback").textContent = liveSessionFeedback;
+  if (!liveSessionHistory.length) {
+    const empty = document.createElement("p");
+    empty.className = "live-session-empty";
+    empty.textContent = "Belum ada sesi live demo";
+    list.append(empty);
+    return;
+  }
+  for (const session of liveSessionHistory) {
+    const card = document.createElement("article");
+    card.className = "live-session-card";
+    const title = document.createElement("h3");
+    title.textContent = session.title;
+    card.append(title);
+    const platformNames = session.platforms
+      .map(id => livePlatforms.find(([platformId]) => platformId === id)?.[1])
+      .filter(Boolean);
+    const details = [
+      `Platform: ${platformNames.join(", ") || "Tidak tersedia"}`,
+      `Durasi: ${String(Math.floor(session.duration / 60)).padStart(2, "0")}:${String(session.duration % 60).padStart(2, "0")}`,
+      `Berhenti: ${new Date(session.stoppedAt).toLocaleString("id-ID")}`
+    ];
+    for (const text of details) {
+      const line = document.createElement("p");
+      line.textContent = text;
+      card.append(line);
+    }
+    list.append(card);
   }
 }
 
@@ -164,6 +244,7 @@ function renderLiveStudio() {
   $("#live-status").innerHTML = active
     ? '<span class="status-dot is-live"></span>Live (demo)'
     : '<span class="status-dot"></span>Belum Live (demo)';
+  renderLiveSessionHistory();
   showLiveDuration();
 }
 
@@ -646,6 +727,8 @@ function startDemoLive() {
   liveState.description = $("#live-description").value;
   liveState.elapsed = 0;
   liveState.startedAt = Date.now();
+  liveState.activeTitle = title;
+  liveState.activePlatforms = [...liveState.selected];
   for (const [id] of livePlatforms) {
     liveState.statuses[id] = liveState.selected.includes(id) ? "Live (demo)" : "Belum Live";
   }
@@ -668,7 +751,17 @@ function startDemoLive() {
 function stopDemoLive() {
   if (liveState.startedAt) {
     liveState.elapsed += Math.floor((Date.now() - liveState.startedAt) / 1000);
+    liveSessionHistory.unshift({
+      title: liveState.activeTitle || liveState.title,
+      platforms: [...liveState.activePlatforms],
+      duration: liveState.elapsed,
+      stoppedAt: Date.now()
+    });
+    liveSessionHistory = liveSessionHistory.slice(0, 5);
+    saveLiveSessionHistory();
     liveState.startedAt = 0;
+    liveState.activeTitle = "";
+    liveState.activePlatforms = [];
     for (const [id] of livePlatforms) liveState.statuses[id] = "Belum Live";
     liveQueueMessage = "Simulasi dihentikan untuk semua platform terpilih.";
   }
@@ -862,6 +955,15 @@ document.addEventListener("click", async event => {
     case "open-next-live-platform": openNextLivePlatform(); break;
     case "complete-current-live-platform": finishCurrentLivePlatform("Selesai"); break;
     case "skip-current-live-platform": finishCurrentLivePlatform("Dilewati"); break;
+    case "clear-live-session-history":
+      if (liveSessionHistory.length && window.confirm("Hapus semua riwayat sesi live?")) {
+        const previousHistory = liveSessionHistory;
+        liveSessionHistory = [];
+        if (saveLiveSessionHistory()) showToast("Riwayat sesi live dihapus");
+        else liveSessionHistory = previousHistory;
+        renderLiveSessionHistory();
+      }
+      break;
     case "open-platform-youtube":
     case "open-platform-tiktok":
     case "open-platform-instagram":
@@ -1086,6 +1188,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 renderPlatforms();
 restoreShareQueue();
 restoreLiveState();
+restoreLiveSessionHistory();
 $("#live-title").value = liveState.title;
 $("#live-description").value = liveState.description;
 renderLiveStudio();

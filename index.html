@@ -232,6 +232,14 @@
             <p id="live-status" class="live-status"><span class="status-dot"></span>Belum Live (demo)</p>
             <p>Durasi: <strong id="live-duration">00:00</strong></p>
             <p>Penonton: <strong id="live-viewers">0</strong> <span class="field-note">(contoh demo)</span></p>
+            <section class="live-session-history" aria-labelledby="live-session-history-heading">
+              <div class="live-session-history-heading">
+                <h2 id="live-session-history-heading">Sesi terakhir</h2>
+                <button id="clear-live-session-history" class="text-button" type="button" data-action="clear-live-session-history" disabled>Hapus riwayat sesi</button>
+              </div>
+              <p id="live-session-feedback" class="live-session-feedback" aria-live="polite"></p>
+              <div id="live-session-list" class="live-session-list"></div>
+            </section>
             <h2>Status per platform</h2>
             <ul id="live-platform-status-list" class="live-platform-status-list" aria-live="polite"></ul>
             <section id="live-open-queue" class="live-open-queue" aria-labelledby="live-queue-heading">
