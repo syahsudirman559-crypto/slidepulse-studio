@@ -14,6 +14,8 @@ let currentFile;
 let visitorMode = false;
 let brandLogoData = "";
 let liveTimer;
+let liveStartedAt = 0;
+let liveElapsed = 0;
 let liveViewersTimer;
 let microphoneStream;
 let microphoneContext;
@@ -21,22 +23,7 @@ let microphoneFrame;
 let microphoneRequestId = 0;
 let thumbnailUrl;
 const SHARE_QUEUE_KEY = "slidepulse-share-queue";
-const LIVE_STATE_KEY = "slidepulse-live-studio";
 let shareQueue;
-const livePlatforms = [
-  ["youtube", "YouTube", "https://studio.youtube.com/"],
-  ["tiktok", "TikTok", "https://www.tiktok.com/live/creator-center"],
-  ["facebook", "Facebook", "https://www.facebook.com/live/producer/"],
-  ["instagram", "Instagram", "https://www.instagram.com/"]
-];
-let liveState = {
-  selected: livePlatforms.map(([id]) => id),
-  statuses: {},
-  queue: livePlatforms.map(([id]) => ({ id, status: "Belum Dibuka" })),
-  startedAt: 0,
-  elapsed: 0
-};
-let liveQueueMessage = "";
 
 const platforms = [
   ["youtube", "YouTube Shorts & Video", "▶", "Buat Shorts atau video panjang", "https://studio.youtube.com/"],
@@ -77,94 +64,6 @@ function renderPlatforms() {
     </article>`).join("");
   $("#share-platform-options").innerHTML = platforms.map(([id, name]) => `
     <label class="share-platform-option"><input type="checkbox" value="${id}" checked><span>${name}</span></label>`).join("");
-}
-
-function saveLiveState() {
-  try {
-    localStorage.setItem(LIVE_STATE_KEY, JSON.stringify(liveState));
-    return true;
-  } catch (error) {
-    liveQueueMessage = "Pilihan atau status live tidak dapat disimpan di perangkat ini.";
-    console.warn("Status live gagal disimpan:", error);
-    return false;
-  }
-}
-
-function restoreLiveState() {
-  try {
-    const saved = localStorage.getItem(LIVE_STATE_KEY);
-    if (!saved) return;
-    const parsed = JSON.parse(saved);
-    const validIds = new Set(livePlatforms.map(([id]) => id));
-    const validStatuses = new Set(["Belum Mulai", "Demo Berjalan", "Selesai"]);
-    const validQueueStatuses = new Set(["Belum Dibuka", "Sedang Dibuka", "Selesai", "Dilewati"]);
-    if (!Array.isArray(parsed.selected) || !parsed.statuses || typeof parsed.statuses !== "object" || !Array.isArray(parsed.queue)) {
-      throw new Error("Format status live tidak valid");
-    }
-    const selected = [...new Set(parsed.selected.filter(id => validIds.has(id)))];
-    const statuses = {};
-    for (const [id] of livePlatforms) {
-      const status = parsed.statuses[id];
-      statuses[id] = validStatuses.has(status) ? status : "Belum Mulai";
-    }
-    const queue = parsed.queue
-      .filter(item => item && validIds.has(item.id) && selected.includes(item.id) && validQueueStatuses.has(item.status))
-      .map(item => ({ id: item.id, status: item.status }));
-    liveState = {
-      selected,
-      statuses,
-      queue,
-      startedAt: Number.isFinite(parsed.startedAt) ? parsed.startedAt : 0,
-      elapsed: Number.isFinite(parsed.elapsed) && parsed.elapsed >= 0 ? parsed.elapsed : 0
-    };
-  } catch (error) {
-    liveQueueMessage = "Status live tersimpan tidak dapat dibaca. Pilihan bawaan dipulihkan.";
-    console.warn("Status live tersimpan tidak valid:", error);
-  }
-}
-
-function renderLiveStudio() {
-  const active = liveState.startedAt > 0;
-  $("#live-platform-options").innerHTML = livePlatforms.map(([id, name]) => `
-    <label class="live-platform-option"><input type="checkbox" value="${id}" ${liveState.selected.includes(id) ? "checked" : ""} ${active ? "disabled" : ""}><span>${name}</span></label>`).join("");
-  $$("[data-action='select-all-live-platforms'], [data-action='clear-live-platforms']").forEach(button => button.disabled = active);
-  $("#live-platform-status-list").innerHTML = livePlatforms
-    .filter(([id]) => liveState.selected.includes(id))
-    .map(([id, name]) => `<li class="live-platform-status"><b>${name}</b><span class="live-status-badge ${liveState.statuses[id] === "Demo Berjalan" ? "is-running" : liveState.statuses[id] === "Selesai" ? "is-finished" : ""}">${liveState.statuses[id] || "Belum Mulai"}</span></li>`)
-    .join("") || '<li class="field-note">Pilih minimal satu platform untuk memulai.</li>';
-  const activeQueueItem = liveState.queue.find(item => item.status === "Sedang Dibuka");
-  const next = liveState.queue.find(item => item.status === "Belum Dibuka");
-  $("#live-open-queue-list").innerHTML = liveState.queue.map((item, index) => {
-    const platform = livePlatforms.find(([id]) => id === item.id);
-    return `<li class="queue-item${item.status === "Sedang Dibuka" ? " is-active" : ""}"><span class="queue-number">${index + 1}</span><b>${platform[1]}</b><span class="queue-status status-${item.status === "Belum Dibuka" ? "pending" : item.status === "Sedang Dibuka" ? "active" : item.status === "Selesai" ? "done" : "skipped"}">${item.status}</span></li>`;
-  }).join("");
-  $("#open-next-live-platform").textContent = next ? `Buka Live Berikutnya: ${livePlatforms.find(([id]) => id === next.id)[1]}` : "Semua platform diproses";
-  $("#open-next-live-platform").disabled = !next || Boolean(activeQueueItem);
-  $("#complete-current-live-platform").disabled = !activeQueueItem;
-  $("#skip-current-live-platform").disabled = !activeQueueItem;
-  $("#live-queue-feedback").textContent = liveQueueMessage || (activeQueueItem
-    ? "Tandai selesai atau lewati halaman live yang sedang dibuka."
-    : next ? "Salin judul dan deskripsi, lalu buka halaman live resmi berikutnya." : "Semua platform dalam antrean sudah diproses.");
-  $("#live-start").disabled = active;
-  $("#live-stop").disabled = !active;
-  $("#live-status").innerHTML = active
-    ? '<span class="status-dot is-live"></span>Demo Berjalan (tidak disiarkan)'
-    : liveState.selected.length && liveState.selected.every(id => liveState.statuses[id] === "Selesai")
-      ? '<span class="status-dot"></span>Selesai (demo)'
-      : '<span class="status-dot"></span>Belum Live (demo)';
-  showLiveDuration();
-}
-
-function selectLivePlatforms(ids) {
-  if (liveState.startedAt) return;
-  liveState.selected = ids;
-  for (const [id] of livePlatforms) {
-    liveState.statuses[id] = "Belum Mulai";
-  }
-  liveState.queue = ids.map(id => ({ id, status: "Belum Dibuka" }));
-  liveQueueMessage = "";
-  saveLiveState();
-  renderLiveStudio();
 }
 
 function getShareText() {
@@ -608,7 +507,7 @@ function submitDemoWithdrawal() {
 }
 
 function showLiveDuration() {
-  const total = liveState.elapsed + (liveState.startedAt ? Math.floor((Date.now() - liveState.startedAt) / 1000) : 0);
+  const total = liveElapsed + (liveStartedAt ? Math.floor((Date.now() - liveStartedAt) / 1000) : 0);
   $("#live-duration").textContent = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
@@ -619,24 +518,14 @@ function startDemoLive() {
     $("#live-title").focus();
     return;
   }
-  if (!liveState.selected.length) {
-    showToast("Pilih minimal satu platform");
-    return;
-  }
-  if (liveState.startedAt) return;
-  liveState.elapsed = 0;
-  liveState.startedAt = Date.now();
-  for (const [id] of livePlatforms) {
-    liveState.statuses[id] = liveState.selected.includes(id) ? "Demo Berjalan" : "Belum Mulai";
-  }
-  liveState.queue = liveState.selected.map(id => ({ id, status: "Belum Dibuka" }));
-  liveQueueMessage = "Simulasi berjalan. Buka setiap halaman resmi secara manual bila diperlukan.";
-  saveLiveState();
-  renderLiveStudio();
+  if (liveStartedAt) return;
+  liveElapsed = 0;
+  liveStartedAt = Date.now();
+  $("#live-status").innerHTML = '<span class="status-dot is-live"></span>Sedang Live (demo)';
+  $("#live-start").disabled = true;
+  $("#live-stop").disabled = false;
   showLiveDuration();
-  clearInterval(liveTimer);
   liveTimer = setInterval(showLiveDuration, 1000);
-  clearInterval(liveViewersTimer);
   let viewers = 12;
   liveViewersTimer = setInterval(() => {
     viewers = Math.max(0, viewers + Math.round(Math.random() * 6) - 2);
@@ -652,70 +541,20 @@ function startDemoLive() {
 }
 
 function stopDemoLive() {
-  if (liveState.startedAt) {
-    liveState.elapsed += Math.floor((Date.now() - liveState.startedAt) / 1000);
-    liveState.startedAt = 0;
-    for (const id of liveState.selected) liveState.statuses[id] = "Selesai";
-    liveQueueMessage = "Simulasi dihentikan untuk semua platform terpilih.";
+  if (liveStartedAt) {
+    liveElapsed += Math.floor((Date.now() - liveStartedAt) / 1000);
+    liveStartedAt = 0;
   }
   clearInterval(liveTimer);
   clearInterval(liveViewersTimer);
   liveTimer = undefined;
   liveViewersTimer = undefined;
-  saveLiveState();
-  renderLiveStudio();
+  $("#live-status").innerHTML = '<span class="status-dot"></span>Belum Live (demo)';
+  $("#live-start").disabled = false;
+  $("#live-stop").disabled = true;
   $("#live-viewers").textContent = "0";
   showLiveDuration();
   stopMicrophoneTest();
-}
-
-async function copyLiveDetails() {
-  const text = [$("#live-title").value.trim(), $("#live-description").value.trim()].filter(Boolean).join("\n\n");
-  if (!text) {
-    liveQueueMessage = "Isi judul atau deskripsi sebelum menyalinnya.";
-    renderLiveStudio();
-    return;
-  }
-  if (!navigator.clipboard?.writeText) {
-    liveQueueMessage = "Clipboard tidak tersedia. Salin judul dan deskripsi secara manual.";
-    renderLiveStudio();
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(text);
-    liveQueueMessage = "Judul dan deskripsi disalin ke clipboard.";
-  } catch (error) {
-    liveQueueMessage = "Judul dan deskripsi tidak dapat disalin otomatis.";
-    console.warn("Detail live gagal disalin:", error);
-  }
-  renderLiveStudio();
-}
-
-function openNextLivePlatform() {
-  if (liveState.queue.some(item => item.status === "Sedang Dibuka")) return;
-  const next = liveState.queue.find(item => item.status === "Belum Dibuka");
-  if (!next) return;
-  const platform = livePlatforms.find(([id]) => id === next.id);
-  const opened = window.open(platform[2], "_blank");
-  if (!opened) {
-    liveQueueMessage = "Browser memblokir tab baru. Izinkan pop-up untuk membuka halaman resmi.";
-    renderLiveStudio();
-    return;
-  }
-  opened.opener = null;
-  next.status = "Sedang Dibuka";
-  liveQueueMessage = `${platform[1]} dibuka. Masuk dan mulai siaran secara manual di halaman resmi.`;
-  saveLiveState();
-  renderLiveStudio();
-}
-
-function finishCurrentLivePlatform(status) {
-  const active = liveState.queue.find(item => item.status === "Sedang Dibuka");
-  if (!active) return;
-  active.status = status;
-  liveQueueMessage = status === "Selesai" ? "Platform ditandai selesai." : "Platform dilewati.";
-  saveLiveState();
-  renderLiveStudio();
 }
 
 function stopMicrophoneTest() {
@@ -837,17 +676,11 @@ document.addEventListener("click", async event => {
     case "prepare-pack": preparePack(); break;
     case "select-all-platforms": $$("#share-platform-options input").forEach(input => input.checked = true); break;
     case "clear-platforms": $$("#share-platform-options input").forEach(input => input.checked = false); break;
-    case "select-all-live-platforms": selectLivePlatforms(livePlatforms.map(([id]) => id)); break;
-    case "clear-live-platforms": selectLivePlatforms([]); break;
     case "start-share-queue": startShareQueue(); break;
     case "open-next-platform": openNextPlatform(); break;
     case "complete-current-platform": finishCurrentPlatform("Selesai"); break;
     case "skip-current-platform": finishCurrentPlatform("Dilewati"); break;
     case "retry-share-queue": retryShareQueue(); break;
-    case "copy-live-details": await copyLiveDetails(); break;
-    case "open-next-live-platform": openNextLivePlatform(); break;
-    case "complete-current-live-platform": finishCurrentLivePlatform("Selesai"); break;
-    case "skip-current-live-platform": finishCurrentLivePlatform("Dilewati"); break;
     case "open-platform-youtube":
     case "open-platform-tiktok":
     case "open-platform-instagram":
@@ -993,10 +826,6 @@ $("#brand-logo-input").addEventListener("change", event => {
 $("#subtitle-toggle").addEventListener("change", () => refreshSubtitle());
 $("#subtitle-size").addEventListener("change", () => refreshSubtitle());
 $("#subtitle-position").addEventListener("change", () => refreshSubtitle());
-$("#live-platform-options").addEventListener("change", () => {
-  const selected = $$("#live-platform-options input:checked").map(input => input.value);
-  selectLivePlatforms(selected);
-});
 $("#live-stop").disabled = true;
 $("#thumbnail-input").addEventListener("change", event => {
   const file = event.target.files[0];
@@ -1060,14 +889,5 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 
 renderPlatforms();
 restoreShareQueue();
-restoreLiveState();
-renderLiveStudio();
-if (liveState.startedAt) {
-  liveTimer = setInterval(showLiveDuration, 1000);
-  liveViewersTimer = setInterval(() => {
-    const viewers = Number($("#live-viewers").textContent) || 12;
-    $("#live-viewers").textContent = String(Math.max(0, viewers + Math.round(Math.random() * 6) - 2));
-  }, 4000);
-}
 readBrandSettings();
 refreshSubtitle();
