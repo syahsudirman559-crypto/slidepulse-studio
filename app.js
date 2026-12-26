@@ -93,7 +93,18 @@ function renderPlatforms() {
 
 function saveLiveState() {
   try {
-    localStorage.setItem(LIVE_STATE_KEY, JSON.stringify(liveState));
+    const savedState = {
+      selected: liveState.selected,
+      statuses: liveState.statuses,
+      queue: liveState.queue,
+      startedAt: liveState.startedAt,
+      elapsed: liveState.elapsed,
+      title: liveState.title,
+      description: liveState.description,
+      activeTitle: liveState.activeTitle,
+      activePlatforms: liveState.activePlatforms
+    };
+    localStorage.setItem(LIVE_STATE_KEY, JSON.stringify(savedState));
     return true;
   } catch (error) {
     liveQueueMessage = "Pilihan atau status live tidak dapat disimpan di perangkat ini.";
@@ -231,6 +242,8 @@ function restoreLiveSchedule() {
 function updateLiveScheduleCountdown() {
   const countdown = $("#live-schedule-countdown");
   $("#delete-live-schedule").hidden = liveScheduleTimestamp === null;
+  $("#copy-live-announcement").disabled = liveScheduleTimestamp === null;
+  $("#live-announcement-hint").hidden = liveScheduleTimestamp !== null;
   if (liveScheduleTimestamp === null) {
     countdown.textContent = liveScheduleMessage || "Belum ada jadwal live.";
     return;
@@ -291,6 +304,39 @@ function deleteLiveSchedule() {
   $("#live-schedule-input").value = "";
   startLiveScheduleCountdown();
   showToast("Jadwal live dihapus");
+}
+
+async function copyLiveAnnouncement() {
+  if (liveScheduleTimestamp === null) {
+    showToast("Simpan jadwal dulu");
+    return;
+  }
+  if (!navigator.clipboard?.writeText) {
+    showToast("Clipboard tidak tersedia. Pengumuman tidak dapat disalin.");
+    return;
+  }
+
+  const scheduledAt = new Date(liveScheduleTimestamp);
+  const date = `${String(scheduledAt.getDate()).padStart(2, "0")}/${String(scheduledAt.getMonth() + 1).padStart(2, "0")}/${scheduledAt.getFullYear()}`;
+  const time = `${String(scheduledAt.getHours()).padStart(2, "0")}.${String(scheduledAt.getMinutes()).padStart(2, "0")}`;
+  const selectedPlatforms = liveState.selected
+    .map(id => livePlatforms.find(([platformId]) => platformId === id)?.[1])
+    .filter(Boolean);
+  const announcement = [
+    "Halo, saya akan live!",
+    `Judul: ${$("#live-title").value.trim()}`,
+    `Deskripsi: ${$("#live-description").value.trim()}`,
+    `Jadwal: ${date} ${time}`,
+    `Platform: ${selectedPlatforms.join(", ") || "Belum dipilih"}`
+  ].join("\n");
+
+  try {
+    await navigator.clipboard.writeText(announcement);
+    showToast("Pengumuman tersalin");
+  } catch (error) {
+    console.warn("Pengumuman live gagal disalin:", error);
+    showToast("Pengumuman tidak dapat disalin otomatis");
+  }
 }
 
 function renderLiveStudio() {
@@ -1032,6 +1078,7 @@ document.addEventListener("click", async event => {
     case "clear-live-platforms": selectLivePlatforms([]); break;
     case "save-live-schedule": saveLiveSchedule(); break;
     case "delete-live-schedule": deleteLiveSchedule(); break;
+    case "copy-live-announcement": await copyLiveAnnouncement(); break;
     case "start-share-queue": startShareQueue(); break;
     case "open-next-platform": openNextPlatform(); break;
     case "complete-current-platform": finishCurrentPlatform("Selesai"); break;
