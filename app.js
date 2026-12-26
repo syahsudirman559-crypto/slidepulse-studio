@@ -23,6 +23,7 @@ let microphoneContext;
 let microphoneFrame;
 let microphoneRequestId = 0;
 let thumbnailUrl;
+let thumbnailRequestId = 0;
 const SHARE_QUEUE_KEY = "slidepulse-share-queue";
 const LIVE_STATE_KEY = "slidepulse-live-studio";
 const LIVE_SESSION_HISTORY_KEY = "slidepulse-live-session-history";
@@ -895,6 +896,7 @@ function stopDemoLive() {
     for (const [id] of livePlatforms) liveState.statuses[id] = "Belum Live";
     liveQueueMessage = "Simulasi dihentikan untuk semua platform terpilih.";
   }
+  liveState.elapsed = 0;
   clearInterval(liveTimer);
   clearInterval(liveViewersTimer);
   liveTimer = undefined;
@@ -1258,24 +1260,66 @@ $("#live-description").addEventListener("input", () => {
   saveLiveState();
 });
 $("#live-stop").disabled = true;
-$("#thumbnail-input").addEventListener("change", event => {
-  const file = event.target.files[0];
+$("#thumbnail-input").addEventListener("change", async event => {
+  const file = event.target.files?.[0];
   event.target.value = "";
   if (!file) return;
-  if (!file.type.startsWith("image/")) {
-    showToast("Pilih berkas gambar yang valid");
+  const requestId = ++thumbnailRequestId;
+  const fileName = $("#thumbnail-file-name");
+  const errorMessage = $("#thumbnail-error");
+  fileName.textContent = file.name;
+  errorMessage.textContent = "";
+  const isPdf = file.type === "application/pdf" || file.type === "application/x-pdf" || /\.pdf$/i.test(file.name);
+  const isImage = file.type.startsWith("image/");
+  if (!isPdf && !isImage) {
+    errorMessage.textContent = "Pilih berkas gambar atau PDF yang valid.";
     return;
   }
   if (file.size > 5 * 1024 * 1024) {
-    showToast("Ukuran thumbnail maksimal 5 MB");
+    errorMessage.textContent = "Ukuran thumbnail maksimal 5 MB.";
     return;
   }
-  if (thumbnailUrl) URL.revokeObjectURL(thumbnailUrl);
-  thumbnailUrl = URL.createObjectURL(file);
-  const image = document.createElement("img");
-  image.src = thumbnailUrl;
-  image.alt = "Pratinjau thumbnail live";
-  $("#thumbnail-preview").replaceChildren(image);
+  try {
+    let previewUrl;
+    if (isPdf) {
+      let renderPdfThumbnail;
+      try {
+        ({ renderPdfThumbnail } = await import("./pdf-thumbnail.js"));
+      } catch (error) {
+        throw new Error("pdf.js gagal dimuat dari paket lokal. Perbarui atau muat ulang aplikasi.", { cause: error });
+      }
+      previewUrl = await renderPdfThumbnail(file);
+    } else {
+      previewUrl = URL.createObjectURL(file);
+      const image = new Image();
+      image.src = previewUrl;
+      try {
+        await image.decode();
+      } catch {
+        URL.revokeObjectURL(previewUrl);
+        throw new Error("Gambar tidak dapat dibuka. Pilih file gambar yang valid.");
+      }
+    }
+    if (requestId !== thumbnailRequestId) {
+      if (!isPdf) URL.revokeObjectURL(previewUrl);
+      return;
+    }
+    if (thumbnailUrl) URL.revokeObjectURL(thumbnailUrl);
+    thumbnailUrl = isPdf ? undefined : previewUrl;
+    const image = document.createElement("img");
+    image.src = previewUrl;
+    image.alt = "Pratinjau thumbnail live";
+    $("#thumbnail-preview").replaceChildren(image);
+  } catch (error) {
+    if (requestId !== thumbnailRequestId) return;
+    if (!isPdf) {
+      errorMessage.textContent = error.message;
+    } else {
+      errorMessage.textContent = error.message.startsWith("pdf.js gagal dimuat")
+        ? error.message
+        : `PDF gagal dipratinjau. File mungkin rusak, terlalu besar untuk dirender di perangkat ini, atau pdf.js mengalami kesalahan. Detail: ${error.message}`;
+    }
+  }
 });
 window.addEventListener("pagehide", stopMicrophoneTest);
 

@@ -227,8 +227,10 @@
             </div>
             <label class="field-label" for="live-title">Judul live<input id="live-title" maxlength="100" placeholder="Tulis judul siaran"></label>
             <label class="field-label" for="live-description">Deskripsi<textarea id="live-description" rows="3" maxlength="500" placeholder="Ceritakan tentang siaranmu"></textarea></label>
-            <label class="field-label" for="thumbnail-input">Thumbnail dari perangkat<input id="thumbnail-input" type="file" accept="image/*"></label>
-            <div class="field-note">Gambar dipratinjau secara lokal dan tidak diunggah.</div>
+            <label class="field-label" for="thumbnail-input">Thumbnail dari perangkat<input id="thumbnail-input" type="file" accept="image/*,.pdf,application/pdf"></label>
+            <p id="thumbnail-file-name" class="field-note thumbnail-file-name" aria-live="polite"></p>
+            <p id="thumbnail-error" class="thumbnail-error" role="alert" aria-live="assertive"></p>
+            <div class="field-note">Gambar/PDF dipratinjau secara lokal dan tidak diunggah. PDF menampilkan halaman pertama.</div>
             <label class="field-label" for="live-audio-source">Sumber audio<select id="live-audio-source"><option>Mikrofon</option><option>Musik Latar</option><option>Voice-Over</option><option>Tanpa Suara</option></select></label>
             <button class="button button-outline" type="button" data-action="test-microphone">Tes Mikrofon</button>
             <div class="meter-track" role="meter" aria-label="Level mikrofon" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="microphone-meter"></span></div>

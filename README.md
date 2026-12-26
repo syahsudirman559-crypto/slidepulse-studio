@@ -8,7 +8,7 @@ PWA mobile-first untuk membantu kreator menyiapkan naskah, identitas brand, dan 
 - Preview naskah dengan rasio dan tema, serta pilihan voice-over, subtitle, musik, volume, dan mute. Semua audio/video di halaman Preview adalah demo tampilan; video sungguhan belum dirender.
 - Halaman Brand dengan pratinjau logo, pemilih warna, gaya font, dan watermark. Gambar logo (maks. 1 MB) serta pengaturan yang disimpan hanya berada di localStorage perangkat ini.
 - Halaman Wallet terpisah dengan saldo Rp0, pilihan top up bank/e-wallet, riwayat kosong, dan tarik dana. Wallet sepenuhnya demo: tidak memproses uang atau menyimpan data pembayaran.
-- Halaman Live dengan pilihan YouTube, TikTok, Facebook, dan Instagram secara bersamaan, status demo per platform, durasi bersama, antrean tautan live resmi, judul/deskripsi, thumbnail lokal, penghitung dan komentar contoh, serta kontrol audio demo. Jadwal live disimpan sebagai waktu di localStorage dan menampilkan countdown per detik; pengumuman yang berisi judul, deskripsi, jadwal, dan platform pilihan dapat disalin setelah jadwal disimpan. Tes mikrofon hanya meminta izin saat tombol ditekan, menampilkan level audio lokal, dan tidak merekam atau mengunggah. Pilihan, status simulasi, durasi, dan antrean live tersimpan di localStorage perangkat; jangan simpan stream key, kata sandi, token, OTP, atau secret lainnya.
+- Halaman Live dengan pilihan YouTube, TikTok, Facebook, dan Instagram secara bersamaan, status demo per platform, durasi bersama, antrean tautan live resmi, judul/deskripsi, thumbnail gambar atau PDF lokal (halaman pertama), penghitung dan komentar contoh, serta kontrol audio demo. Thumbnail dibatasi 5 MB dan tidak diunggah. Jadwal live disimpan sebagai waktu di localStorage dan menampilkan countdown per detik; pengumuman yang berisi judul, deskripsi, jadwal, dan platform pilihan dapat disalin setelah jadwal disimpan. Tes mikrofon hanya meminta izin saat tombol ditekan, menampilkan level audio lokal, dan tidak merekam atau mengunggah. Pilihan, status simulasi, durasi, dan antrean live tersimpan di localStorage perangkat; jangan simpan stream key, kata sandi, token, OTP, atau secret lainnya.
 - Panel Bagikan ke Semua dengan pilihan tujuh platform, antrean berbagi yang status dan teks paketnya tersimpan di localStorage perangkat, salin caption otomatis, dan tautan ke situs resmi. Tiap posting tetap perlu dikonfirmasi pemilik akun di aplikasi platform.
 - Berbagi file video/gambar melalui panel berbagi perangkat saat Web Share API mendukungnya. Berkas tidak diunggah langsung oleh SlidePulse.
 - Persiapan paket konten berisi judul, caption, tagar, dan tautan produk opsional, serta instalasi PWA.
@@ -18,10 +18,12 @@ PWA mobile-first untuk membantu kreator menyiapkan naskah, identitas brand, dan 
 Service worker dan pemasangan PWA memerlukan HTTPS atau `localhost`; jangan mengekspos server demo ke jaringan publik. Jalankan server hanya pada loopback:
 
 ```sh
+npm install
+npm run build
 python3 -m http.server --bind 127.0.0.1 8000
 ```
 
-Buka `http://127.0.0.1:8000`. Shell aplikasi dicache oleh service worker setelah halaman pertama berhasil dimuat. Membuka `index.html` langsung (`file://`) hanya mencoba UI; service worker tidak dapat berjalan pada skema tersebut.
+Buka `http://127.0.0.1:8000`. `npm run build` membuat bundle pdf.js dan worker lokal yang dipakai untuk pratinjau PDF. Shell aplikasi dicache oleh service worker setelah halaman pertama berhasil dimuat. Membuka `index.html` langsung (`file://`) hanya mencoba UI; service worker tidak dapat berjalan pada skema tersebut.
 
 ## Batasan dan keamanan demo
 

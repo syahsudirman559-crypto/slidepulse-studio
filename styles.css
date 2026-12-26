@@ -196,6 +196,8 @@ dialog::backdrop { background: #06112c99; backdrop-filter: blur(3px); }
 .meter-track span { width: 0; height: 100%; display: block; border-radius: inherit; background: linear-gradient(90deg, var(--lime), #ffbd24, #ef476f); transition: width .08s linear; }
 .thumbnail-preview { aspect-ratio: 16 / 9; display: grid; place-items: center; overflow: hidden; border-radius: 13px; color: #8290a7; background: linear-gradient(135deg, #edf2fb, #dce5f6); font-size: 12px; }
 .thumbnail-preview img { width: 100%; height: 100%; object-fit: cover; }
+.thumbnail-file-name { overflow-wrap: anywhere; }
+.thumbnail-error { min-height: 0; margin: 6px 0; color: #bd2f36; font-size: 12px; line-height: 1.5; }
 .live-status { display: flex; align-items: center; gap: 8px; margin: 18px 0; font-size: 13px; font-weight: 700; }
 .status-dot { width: 9px; height: 9px; display: inline-block; border-radius: 50%; background: #9aa4b6; }
 .status-dot.is-live { background: #f04e54; box-shadow: 0 0 0 4px #f04e5422; }
