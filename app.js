@@ -34,7 +34,9 @@ let liveState = {
   statuses: {},
   queue: livePlatforms.map(([id]) => ({ id, status: "Belum Dibuka" })),
   startedAt: 0,
-  elapsed: 0
+  elapsed: 0,
+  title: "",
+  description: ""
 };
 let liveQueueMessage = "";
 
@@ -96,16 +98,17 @@ function restoreLiveState() {
     if (!saved) return;
     const parsed = JSON.parse(saved);
     const validIds = new Set(livePlatforms.map(([id]) => id));
-    const validStatuses = new Set(["Belum Mulai", "Demo Berjalan", "Selesai"]);
+    const validStatuses = new Set(["Belum Live", "Live (demo)", "Belum Mulai", "Demo Berjalan", "Selesai"]);
     const validQueueStatuses = new Set(["Belum Dibuka", "Sedang Dibuka", "Selesai", "Dilewati"]);
     if (!Array.isArray(parsed.selected) || !parsed.statuses || typeof parsed.statuses !== "object" || !Array.isArray(parsed.queue)) {
       throw new Error("Format status live tidak valid");
     }
     const selected = [...new Set(parsed.selected.filter(id => validIds.has(id)))];
+    const restoredRunning = Number.isFinite(parsed.startedAt) && parsed.startedAt > 0;
     const statuses = {};
     for (const [id] of livePlatforms) {
       const status = parsed.statuses[id];
-      statuses[id] = validStatuses.has(status) ? status : "Belum Mulai";
+      statuses[id] = restoredRunning && validStatuses.has(status) && ["Demo Berjalan", "Live (demo)"].includes(status) ? "Live (demo)" : "Belum Live";
     }
     const queue = parsed.queue
       .filter(item => item && validIds.has(item.id) && selected.includes(item.id) && validQueueStatuses.has(item.status))
@@ -115,7 +118,9 @@ function restoreLiveState() {
       statuses,
       queue,
       startedAt: Number.isFinite(parsed.startedAt) ? parsed.startedAt : 0,
-      elapsed: Number.isFinite(parsed.elapsed) && parsed.elapsed >= 0 ? parsed.elapsed : 0
+      elapsed: Number.isFinite(parsed.elapsed) && parsed.elapsed >= 0 ? parsed.elapsed : 0,
+      title: typeof parsed.title === "string" ? parsed.title.slice(0, 100) : "",
+      description: typeof parsed.description === "string" ? parsed.description.slice(0, 500) : ""
     };
   } catch (error) {
     liveQueueMessage = "Status live tersimpan tidak dapat dibaca. Pilihan bawaan dipulihkan.";
@@ -130,7 +135,7 @@ function renderLiveStudio() {
   $$("[data-action='select-all-live-platforms'], [data-action='clear-live-platforms']").forEach(button => button.disabled = active);
   $("#live-platform-status-list").innerHTML = livePlatforms
     .filter(([id]) => liveState.selected.includes(id))
-    .map(([id, name]) => `<li class="live-platform-status"><b>${name}</b><span class="live-status-badge ${liveState.statuses[id] === "Demo Berjalan" ? "is-running" : liveState.statuses[id] === "Selesai" ? "is-finished" : ""}">${liveState.statuses[id] || "Belum Mulai"}</span></li>`)
+    .map(([id, name]) => `<li class="live-platform-status"><b>${name}</b><span class="live-status-badge ${liveState.statuses[id] === "Live (demo)" ? "is-running" : ""}">${liveState.statuses[id] || "Belum Live"}</span></li>`)
     .join("") || '<li class="field-note">Pilih minimal satu platform untuk memulai.</li>';
   const activeQueueItem = liveState.queue.find(item => item.status === "Sedang Dibuka");
   const next = liveState.queue.find(item => item.status === "Belum Dibuka");
@@ -148,10 +153,8 @@ function renderLiveStudio() {
   $("#live-start").disabled = active;
   $("#live-stop").disabled = !active;
   $("#live-status").innerHTML = active
-    ? '<span class="status-dot is-live"></span>Demo Berjalan (tidak disiarkan)'
-    : liveState.selected.length && liveState.selected.every(id => liveState.statuses[id] === "Selesai")
-      ? '<span class="status-dot"></span>Selesai (demo)'
-      : '<span class="status-dot"></span>Belum Live (demo)';
+    ? '<span class="status-dot is-live"></span>Live (demo)'
+    : '<span class="status-dot"></span>Belum Live (demo)';
   showLiveDuration();
 }
 
@@ -159,7 +162,7 @@ function selectLivePlatforms(ids) {
   if (liveState.startedAt) return;
   liveState.selected = ids;
   for (const [id] of livePlatforms) {
-    liveState.statuses[id] = "Belum Mulai";
+    liveState.statuses[id] = "Belum Live";
   }
   liveState.queue = ids.map(id => ({ id, status: "Belum Dibuka" }));
   liveQueueMessage = "";
@@ -615,19 +618,27 @@ function showLiveDuration() {
 function startDemoLive() {
   const title = $("#live-title").value.trim();
   if (!title) {
-    showToast("Tulis judul live terlebih dahulu");
+    const message = "Judul live wajib diisi sebelum simulasi dimulai.";
+    $("#live-validation-message").textContent = message;
+    showToast(message);
     $("#live-title").focus();
     return;
   }
   if (!liveState.selected.length) {
-    showToast("Pilih minimal satu platform");
+    const message = "Pilih minimal satu platform sebelum simulasi dimulai.";
+    $("#live-validation-message").textContent = message;
+    showToast(message);
+    $("#live-platform-options input")?.focus();
     return;
   }
   if (liveState.startedAt) return;
+  $("#live-validation-message").textContent = "";
+  liveState.title = title;
+  liveState.description = $("#live-description").value;
   liveState.elapsed = 0;
   liveState.startedAt = Date.now();
   for (const [id] of livePlatforms) {
-    liveState.statuses[id] = liveState.selected.includes(id) ? "Demo Berjalan" : "Belum Mulai";
+    liveState.statuses[id] = liveState.selected.includes(id) ? "Live (demo)" : "Belum Live";
   }
   liveState.queue = liveState.selected.map(id => ({ id, status: "Belum Dibuka" }));
   liveQueueMessage = "Simulasi berjalan. Buka setiap halaman resmi secara manual bila diperlukan.";
@@ -655,7 +666,7 @@ function stopDemoLive() {
   if (liveState.startedAt) {
     liveState.elapsed += Math.floor((Date.now() - liveState.startedAt) / 1000);
     liveState.startedAt = 0;
-    for (const id of liveState.selected) liveState.statuses[id] = "Selesai";
+    for (const [id] of livePlatforms) liveState.statuses[id] = "Belum Live";
     liveQueueMessage = "Simulasi dihentikan untuk semua platform terpilih.";
   }
   clearInterval(liveTimer);
@@ -995,7 +1006,18 @@ $("#subtitle-size").addEventListener("change", () => refreshSubtitle());
 $("#subtitle-position").addEventListener("change", () => refreshSubtitle());
 $("#live-platform-options").addEventListener("change", () => {
   const selected = $$("#live-platform-options input:checked").map(input => input.value);
+  $("#live-validation-message").textContent = "";
   selectLivePlatforms(selected);
+});
+$("#live-title").addEventListener("input", () => {
+  liveState.title = $("#live-title").value;
+  $("#live-validation-message").textContent = "";
+  saveLiveState();
+});
+$("#live-description").addEventListener("input", () => {
+  liveState.description = $("#live-description").value;
+  $("#live-validation-message").textContent = "";
+  saveLiveState();
 });
 $("#live-stop").disabled = true;
 $("#thumbnail-input").addEventListener("change", event => {
@@ -1061,6 +1083,8 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 renderPlatforms();
 restoreShareQueue();
 restoreLiveState();
+$("#live-title").value = liveState.title;
+$("#live-description").value = liveState.description;
 renderLiveStudio();
 if (liveState.startedAt) {
   liveTimer = setInterval(showLiveDuration, 1000);
