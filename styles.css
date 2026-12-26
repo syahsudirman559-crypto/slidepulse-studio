@@ -195,6 +195,16 @@ dialog::backdrop { background: #06112c99; backdrop-filter: blur(3px); }
 .status-dot { width: 9px; height: 9px; display: inline-block; border-radius: 50%; background: #9aa4b6; }
 .status-dot.is-live { background: #f04e54; box-shadow: 0 0 0 4px #f04e5422; }
 .live-monitor > p { margin: 10px 0; font-size: 12px; }
+.live-session-history { margin: 18px 0; padding: 14px; border: 1px solid #e3e9f4; border-radius: 13px; background: #f9fbff; }
+.live-session-history-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.live-session-history-heading h2 { margin: 0; }
+.live-session-history-heading .text-button { padding: 4px 0; font-size: 11px; }
+.live-session-feedback { margin: 8px 0 0; color: #53617a; font-size: 11px; }
+.live-session-list { display: grid; gap: 8px; margin-top: 10px; }
+.live-session-empty { margin: 0; color: var(--muted); font-size: 12px; }
+.live-session-card { padding: 10px; border: 1px solid #e6eaf1; border-radius: 10px; background: #fff; }
+.live-session-card h3 { margin: 0 0 7px; color: #17213a; font-size: 12px; }
+.live-session-card p { margin: 4px 0; color: #53617a; font-size: 11px; line-height: 1.5; }
 .live-comments { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
 .live-comments li { padding: 9px 11px; border-radius: 9px; color: #47546b; background: #f4f6fa; font-size: 11px; }
 
