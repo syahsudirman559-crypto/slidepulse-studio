@@ -1053,7 +1053,7 @@ function playPreview() {
 
 function slideDuration(slide, language = $("#content-version").value) {
   const mediaDuration = versionAudioDurations[language] || (language === $("#content-version").value ? Number($("#voice-audio").duration) : 0);
-  if (versionAudioUrls[language] && Number.isFinite(mediaDuration) && mediaDuration > 0) {
+  if (language] && Number.isFinite(mediaDuration) && mediaDuration > 0) {
     const wordCounts = projectSlides.map(item => Math.max(1, (item.text || "").trim().split(/\s+/).length));
     const totalWords = wordCounts.reduce((sum, count) => sum + count, 0);
     return Math.max(500, mediaDuration * 1000 * (Math.max(1, (slide.text || "").trim().split(/\s+/).length) / totalWords));
@@ -1968,7 +1968,7 @@ function setVersionAudio(language, url) {
 }
 
 function activateVersionAudio(language) {
-  activeAudioUrl = versionAudioUrls[language] || "";
+  activeAudioUrl = language] || "";
   const audio = $("#voice-audio");
   audio.pause();
   audio.src = activeAudioUrl;
@@ -2072,7 +2072,7 @@ async function exportVideo(language) {
       : "Isi subtitle Sunda untuk setiap slide sebelum mengunduh versi ini.";
     return;
   }
-  if (!versionAudioUrls[language]) {
+  if (!language]) {
     $("#upload-error").textContent = `Pilih atau rekam sumber audio untuk versi ${language.toUpperCase()} sebelum mengekspor video.`;
     return;
   }
@@ -2096,7 +2096,7 @@ async function exportVideo(language) {
   let audioContext;
   let mediaSource;
   let audioDestination;
-  const exportAudio = versionAudioUrls[language];
+  const exportAudio = versionAudioUrls[language] || activeAudioUrl;
   let exportAudioElement;
   const audio = $("#voice-audio");
   try {
