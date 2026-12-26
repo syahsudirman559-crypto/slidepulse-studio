@@ -5,7 +5,9 @@ PWA mobile-first untuk membantu kreator menyiapkan naskah, identitas brand, dan 
 ## Fitur
 
 - Logo SlidePulse yang lebih jelas, menu atas sticky, dan navigasi bawah.
-- Preview naskah dengan rasio dan tema, serta pilihan voice-over, subtitle, musik, volume, dan mute. Semua audio/video di halaman Preview adalah demo tampilan; video sungguhan belum dirender.
+- Editor Preview lokal untuk naskah dan slide gambar/video, termasuk render halaman PDF melalui pdf.js serta ekstraksi teks dan gambar dasar dari PPTX. Berkas tidak diunggah; TXT mengisi kolom Naskah, sedangkan nama berkas media tidak pernah dimasukkan ke naskah.
+- Rekam suara atau pilih satu berkas audio lokal untuk Preview dan ekspor canvas ke MP4/WebM sesuai dukungan browser. Browser menentukan suara TTS yang tersedia; suara TTS browser tidak dapat dicampurkan ke rekaman canvas, sehingga audio hasil rekam/unggah diperlukan agar video unduhan memiliki suara.
+- Naskah Inggris dapat diterjemahkan hanya pada browser yang menyediakan Web Translator API. Teks terjemahan per slide dan subtitle Sunda dapat diperiksa atau diedit sendiri. Pemutaran TTS Inggris memakai voice English US yang tersedia, tetapi pemilihan suara pria tertentu bergantung pada katalog voice perangkat.
 - Halaman Brand dengan pratinjau logo, pemilih warna, gaya font, dan watermark. Gambar logo (maks. 1 MB) serta pengaturan yang disimpan hanya berada di localStorage perangkat ini.
 - Halaman Wallet terpisah dengan saldo Rp0, pilihan top up bank/e-wallet, riwayat kosong, dan tarik dana. Wallet sepenuhnya demo: tidak memproses uang atau menyimpan data pembayaran.
 - Halaman Live memiliki Live Demo lokal dan bagian Sambungan Platform YouTube/Facebook dengan validasi URL RTMP, input key tersembunyi, status server, tombol simpan/hapus/tes, serta label TikTok/Instagram "Belum tersedia". Stream key tidak ditulis ke localStorage, console, atau analytics; UI/API contract sudah ada, tetapi backend akun dan relay belum dipasang sehingga tombol sambungan dan Live Nyata tetap nonaktif. Kamera/mikrofon melalui WHIP hanya dimulai jika API menyatakan akun, koneksi, dan relay siap. Komentar serta penonton contoh hanya milik demo dan disembunyikan saat live nyata berjalan. Thumbnail gambar/PDF dibatasi 5 MB dan tidak diunggah. Jadwal live disimpan sebagai waktu di localStorage dan menampilkan countdown per detik; pengumuman yang berisi judul, deskripsi, jadwal, dan platform pilihan dapat disalin setelah jadwal disimpan. Tes mikrofon hanya meminta izin saat tombol ditekan, menampilkan level audio lokal, dan tidak merekam atau mengunggah. Pilihan, status simulasi, durasi, dan antrean live tersimpan di localStorage perangkat.
@@ -24,6 +26,12 @@ python3 -m http.server --bind 127.0.0.1 8000
 ```
 
 Buka `http://127.0.0.1:8000`. `npm run build` membuat bundle pdf.js dan worker lokal yang dipakai untuk pratinjau PDF. Shell aplikasi dicache oleh service worker setelah halaman pertama berhasil dimuat. Membuka `index.html` langsung (`file://`) hanya mencoba UI; service worker tidak dapat berjalan pada skema tersebut.
+
+## PWA dan hosting publik
+
+Manifest `manifest.json` memakai URL relatif agar instalasi bekerja di root hosting maupun GitHub Pages pada path proyek. Situs publik repo ini disajikan melalui GitHub Pages di `https://syahsudirman559-crypto.github.io/slidepulse-studio/`; pengguna dapat membuka link tersebut tanpa login. Di Chrome Android, pilih **Install Aplikasi**; jika prompt tidak tersedia, gunakan menu ⋮ → **Tambahkan ke Layar Utama** atau **Install aplikasi**. Tombol **Bagikan Aplikasi** menyediakan tautan, WhatsApp, dan QR Code.
+
+GitHub Pages sudah aktif untuk branch `main`; perubahan yang dipush ke branch tersebut dipublikasikan otomatis setelah pemeriksaan deployment selesai.
 
 ## Batasan dan keamanan demo
 

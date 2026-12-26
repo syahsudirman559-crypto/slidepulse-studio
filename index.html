@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#1768f5">
     <meta name="description" content="Buat preview naskah dan siapkan paket konten dengan SlidePulse Studio.">
     <title>SlidePulse Studio</title>
-    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="manifest" href="./manifest.json">
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
     <script src="./live-connection.js" defer></script>
@@ -43,6 +43,13 @@
             <p>Ubah naskah jadi preview, lalu siapkan konten untuk dibagikan.</p>
             <button class="button button-lime" type="button" data-action="create">＋ Mulai konten baru</button>
           </div>
+          <section class="panel app-install-panel" aria-label="Pasang dan bagikan aplikasi">
+            <div><p class="eyebrow">AKSES CEPAT</p><h2>SlidePulse di perangkat Anda</h2><p>Pasang aplikasi untuk membukanya dari layar utama, atau bagikan tautan publik.</p></div>
+            <div class="app-install-actions">
+              <button id="install-app" class="button button-lime install-button" type="button" data-action="install">Install Aplikasi</button>
+              <button class="button button-outline" type="button" data-action="share-app">Bagikan Aplikasi</button>
+            </div>
+          </section>
           <div class="welcome-art" aria-hidden="true">
             <div class="art-card art-card-back">IDE<br><span>→</span></div>
             <div class="art-card art-card-front"><span class="art-play">▶</span><b>JADI<br>KARYA</b><i></i></div>
@@ -90,8 +97,19 @@
         <div class="editor-layout">
           <section class="panel script-panel">
             <label class="field-label" for="script-input">Naskah <span>Judul di baris pertama</span></label>
-            <textarea id="script-input" rows="8" placeholder="Contoh:&#10;Cara merawat tanaman&#10;Pilih pot dengan drainase&#10;Siram saat tanah mulai kering"></textarea>
-            <div class="editor-actions"><button class="button button-primary" type="button" data-action="update-preview">Perbarui preview</button><button class="button button-outline" type="button" data-action="create">Pilih berkas</button></div>
+            <textarea id="script-input" rows="8" placeholder="Contoh:&#10;Perawatan tanaman di rumah&#10;Pilih pot dengan lubang drainase&#10;Siram ketika permukaan tanah mulai kering"></textarea>
+            <div class="editor-actions"><button class="button button-primary" type="button" data-action="update-preview">Perbarui preview</button></div>
+            <div class="upload-actions">
+              <button class="button button-outline" type="button" data-action="upload-media">Upload Foto/Video</button>
+              <button class="button button-outline" type="button" data-action="upload-document">Upload PDF/PPT</button>
+            </div>
+            <input id="media-input" class="visually-hidden" type="file" accept="image/*,video/*">
+            <input id="document-input" class="visually-hidden" type="file" accept=".pdf,.ppt,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain">
+            <p id="upload-error" class="field-note upload-error" role="alert"></p>
+            <div id="slide-thumbnails" class="slide-thumbnails" aria-label="Slide proyek"></div>
+            <div class="editor-actions"><button class="button button-primary" type="button" data-action="download-video">Unduh Video</button><button class="button button-outline" type="button" data-action="prepare-pack">Unduh Paket Konten</button></div>
+            <progress id="render-progress" max="100" value="0" hidden></progress>
+            <button id="redownload-video" class="button button-outline" type="button" data-action="download-video" hidden>Download Ulang Video</button>
             <div class="field-row">
               <label class="field-label" for="ratio-select">Rasio<select id="ratio-select"><option value="916">Vertikal 9:16</option><option value="169">Lanskap 16:9</option><option value="11">Kotak 1:1</option></select></label>
               <label class="field-label" for="theme-select">Tema<select id="theme-select"><option value="modern">Modern</option><option value="edu">Edukasi</option><option value="gold">Gold</option></select></label>
@@ -100,19 +118,25 @@
           <section class="preview-column">
             <div id="video-preview" class="video-preview ratio-916 theme-modern">
               <div class="preview-brand"><span class="brand-mark">S</span><span>SLIDEPULSE</span></div>
-              <div class="slide-content"><p class="slide-label">CERITA BARU</p><h2 id="video-title">Ubah idemu<br>jadi karya.</h2><ul id="video-bullets"><li class="visible">Buat dengan langkah sederhana</li><li>Bagikan ke lebih banyak orang</li><li>Mulai dari satu ide</li></ul></div>
+              <img id="preview-image" class="preview-media" alt="" hidden>
+              <video id="preview-video" class="preview-media" controls playsinline hidden></video>
+              <div class="slide-content"><p class="slide-label">SLIDEPULSE STUDIO</p><h2 id="video-title">Menyampaikan informasi<br>dengan jelas.</h2><ul id="video-bullets"><li class="visible">Mulai dari satu gagasan utama</li><li>Susun informasi secara berurutan</li><li>Akhiri dengan kesimpulan</li></ul></div>
               <p id="preview-subtitle" class="preview-subtitle" aria-live="polite"></p>
               <span id="preview-watermark" class="preview-watermark" hidden></span>
               <div class="preview-footer"><span id="mini-title">Ubah idemu jadi karya.</span><span class="preview-bars"><i></i><i></i><i></i></span></div>
             </div>
-            <div class="play-row"><span id="karaoke" aria-live="polite">Preview animasi contoh</span><button class="play-button" id="play-button" type="button" data-action="play" aria-label="Putar preview">▶</button></div>
+            <div class="play-row"><span id="karaoke" aria-live="polite">Preview slide</span><span id="slide-counter">0/0</span><progress id="slide-progress" max="100" value="0"></progress><button class="play-button" id="play-button" type="button" data-action="play" aria-label="Putar preview">▶</button></div>
           </section>
         </div>
         <section class="panel audio-panel">
           <div class="section-heading"><div><p class="eyebrow">SUARA &amp; TEKS</p><h2>Voice-over &amp; subtitle</h2></div></div>
           <div class="field-row">
-            <label class="field-label" for="voice-select">Voice-over<select id="voice-select"><option value="none">Tanpa Suara</option><option>Wanita</option><option>Pria</option></select></label>
-            <label class="field-label" for="voice-language">Bahasa<select id="voice-language"><option>Indonesia</option><option>Inggris</option></select></label>
+            <div class="field-label">Suara robot TTS
+              <details class="voice-settings"><summary>Pria · default</summary>
+                <label for="voice-select">Pilihan suara<select id="voice-select"><option value="male" selected>Pria (default)</option><option value="female">Wanita</option></select></label>
+              </details>
+            </div>
+            <label class="field-label" for="voice-language">Bahasa TTS<select id="voice-language"><option>Indonesia</option><option>Inggris (AS)</option><option>Sunda</option></select></label>
           </div>
           <div class="field-row">
             <label class="field-label" for="voice-speed">Kecepatan<select id="voice-speed"><option>Lambat</option><option selected>Normal</option><option>Cepat</option></select></label>
@@ -120,7 +144,7 @@
           </div>
           <div class="field-row">
             <label class="field-label" for="subtitle-position">Posisi subtitle<select id="subtitle-position"><option value="bottom">Bawah</option><option value="center">Tengah</option></select></label>
-            <label class="field-label" for="audio-source">Sumber audio<select id="audio-source"><option>Mikrofon</option><option>Musik Latar</option><option>Voice-Over</option><option>Tanpa Suara</option></select></label>
+            <label class="field-label" for="slide-speed">Kecepatan slide<select id="slide-speed"><option value="slow" selected>Lambat</option><option value="normal">Normal</option><option value="fast">Cepat</option></select></label>
           </div>
           <label class="field-label" for="music-select">Musik latar<select id="music-select"><option>Tenang</option><option>Semangat</option><option>Islami</option><option>Tanpa Musik</option></select></label>
           <label class="toggle-row"><input id="subtitle-toggle" type="checkbox" checked><span>Tampilkan subtitle</span></label>
@@ -128,8 +152,29 @@
             <label class="field-label" for="music-volume">Volume musik <input id="music-volume" type="range" min="0" max="100" value="65"></label>
             <label class="field-label" for="voice-volume">Volume suara <input id="voice-volume" type="range" min="0" max="100" value="80"></label>
           </div>
-          <button class="button button-outline" type="button" data-action="mute-audio" aria-pressed="false">Mute audio</button>
-          <p class="field-note">Demo tampilan saja; audio belum diproses dan video belum dirender sungguhan.</p>
+          <div class="field-row">
+            <button class="button button-outline" type="button" data-action="start-recording">Rekam Suara Saya</button>
+            <button class="button button-outline" type="button" data-action="stop-recording" disabled>Berhenti</button>
+            <button class="button button-outline" type="button" data-action="play-recording" disabled>Putar Hasil</button>
+            <button class="button button-outline" type="button" data-action="redo-recording" disabled>Rekam Ulang</button>
+            <button class="button button-outline" type="button" data-action="delete-recording" disabled>Hapus Rekaman</button>
+          </div>
+          <p id="recording-status" class="field-note" aria-live="polite">Belum ada rekaman.</p>
+          <label class="button button-outline audio-upload" for="audio-input">Upload Audio</label><input id="audio-input" class="visually-hidden" type="file" accept="audio/*">
+          <audio id="voice-audio" controls hidden></audio>
+          <div class="field-row">
+            <label class="field-label" for="content-version">Versi naskah<select id="content-version"><option value="id">Indonesia · Rekaman saya</option><option value="en">English · AI voice</option><option value="su">Sunda · Rekaman saya</option></select></label>
+            <button class="button button-outline" type="button" data-action="make-english">Buat Versi Inggris (Suara AI)</button>
+          </div>
+          <div id="version-texts" class="version-texts"></div>
+          <div class="version-actions">
+            <button class="button button-outline" type="button" data-action="play-english">Putar Suara Inggris</button>
+            <button class="button button-lime" type="button" data-action="download-indonesian">Unduh Video Indonesia</button>
+            <button class="button button-lime" type="button" data-action="download-english">Unduh Video Inggris</button>
+            <button class="button button-lime" type="button" data-action="download-sundanese">Unduh Video Sunda</button>
+          </div>
+          <p class="field-note">Contoh Sunda lemes: “Wilujeng sumping. Dina ieu video, urang badé ngajelaskeun hiji perkara sacara singget.”</p>
+          <p class="field-note">Suara direkam atau dipilih tetap tersimpan selama halaman ini terbuka. TTS memakai suara yang tersedia di perangkat.</p>
         </section>
         <div class="notice notice-blue"><b>Preview demo</b><span>Animasi ini contoh tampilan lokal. Belum ada video yang dirender atau diunggah.</span></div>
       </section>
@@ -341,7 +386,6 @@
       <button class="nav-item" type="button" data-tab="profile"><span>◉</span>Profil</button>
     </nav>
 
-    <input id="file-input" class="visually-hidden" type="file" accept="video/*,image/*,.pdf,.ppt,.pptx,.odp">
     <dialog id="app-dialog" aria-labelledby="dialog-title">
       <div class="dialog-shell">
         <div class="dialog-header"><h2 id="dialog-title"></h2><button class="icon-button" type="button" data-action="close-dialog" aria-label="Tutup dialog">×</button></div>

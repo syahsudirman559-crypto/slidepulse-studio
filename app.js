@@ -10,7 +10,23 @@ let cameraRequestPending = false;
 let toastTimer;
 let slideTimer;
 let activeSlide = 0;
+let previewPlaying = false;
 let currentFile;
+let projectSlides = [];
+let mediaUrls = new Set();
+let activeAudioUrl = "";
+let recordingBlob;
+let recordingStream;
+let recordingRecorder;
+let recordingChunks = [];
+let recordingStartedAt = 0;
+let recordingVersion = "id";
+const versionAudioUrls = { id: "", en: "", su: "" };
+const versionRecordings = { id: null, en: null, su: null };
+const versionAudioDurations = { id: 0, en: 0, su: 0 };
+let recordingTimer;
+let generatedVideoBlob;
+let translations = { id: [], en: [], su: [] };
 let visitorMode = false;
 let brandLogoData = "";
 let liveTimer;
@@ -946,27 +962,65 @@ function closeDialog() {
   if (dialog.open) dialog.close();
 }
 
+function appPublicUrl() {
+  const url = new URL(location.href);
+  url.hash = "";
+  url.search = "";
+  return url.href;
+}
+
+function shareAppDialog() {
+  const url = appPublicUrl();
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=192x192&data=${encodeURIComponent(url)}`;
+  openDialog("Bagikan SlidePulse Studio", `<p>Salin tautan publik atau bagikan melalui WhatsApp.</p>
+    <p><a href="${escapeHtml(qrUrl)}" target="_blank" rel="noopener"><img class="app-qr" src="${escapeHtml(qrUrl)}" alt="QR Code untuk membuka SlidePulse Studio"></a></p>
+    <p class="app-public-link">${escapeHtml(url)}</p>`,
+    [{ label: "WhatsApp", action: "share-app-whatsapp", style: "button-primary" }, { label: "Salin Link", action: "copy-app-link", style: "button-lime" }, { label: "Tutup", action: "close-dialog", style: "button-outline" }]);
+}
+
+async function copyAppLink() {
+  try {
+    await navigator.clipboard.writeText(appPublicUrl());
+    showToast("Link aplikasi disalin");
+  } catch (error) {
+    showToast(`Link tidak dapat disalin: ${error.message}`);
+  }
+}
+
+function setInstalledState(installed) {
+  if (!installed) return;
+  $$('[data-action="install"]').forEach(button => {
+    button.textContent = "Aplikasi Sudah Terinstall";
+    button.disabled = true;
+  });
+}
+
 function createDialog() {
-  openDialog("Mulai konten baru", `<p>Pilih video, gambar, PDF, PPT, atau mulai dengan menulis naskah. Berkas tetap di perangkatmu pada demo ini.</p>
-    <label class="field-label">Pilih video, gambar, PDF, PPT, atau PPTX<input id="dialog-file" type="file" accept="video/*,image/*,.pdf,.ppt,.pptx,.odp"></label>
-    <label class="field-label">Atau tulis naskah<textarea id="dialog-script" rows="4" placeholder="Judul, lalu satu poin di setiap baris"></textarea></label>`,
-    [{ label: "Pilih Berkas", action: "choose-file", style: "button-outline" }, { label: "Buat Preview", action: "make-preview", style: "button-lime" }]);
+  openDialog("Mulai konten baru", `<p>Tulis naskah atau pilih jenis media yang ingin ditambahkan. Berkas tetap diproses di perangkat ini.</p>
+    <label class="field-label">Naskah<textarea id="dialog-script" rows="4" placeholder="Judul, lalu satu kalimat di setiap baris"></textarea></label>`,
+    [{ label: "Buat Preview", action: "make-preview", style: "button-lime" }]);
 }
 
 function updatePreview(script) {
   const lines = script.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  const title = lines.shift() || "Ubah idemu\njadi karya.";
+  const title = lines.shift() || "Menyampaikan informasi\ndengan jelas.";
   $("#video-title").textContent = title;
   $("#mini-title").textContent = title;
-  const bullets = lines.length ? lines : ["Buat dengan langkah sederhana", "Bagikan ke lebih banyak orang", "Mulai dari satu ide"];
-  $("#video-bullets").innerHTML = bullets.slice(0, 5).map((line, index) => `<li${index === 0 ? ' class="visible"' : ""}>${escapeHtml(line)}</li>`).join("");
+  const bullets = lines.length ? lines : ["Mulai dari satu gagasan utama", "Susun informasi secara berurutan", "Akhiri dengan kesimpulan"];
+  $("#video-bullets").innerHTML = bullets.map((line, index) => `<li${index === 0 ? ' class="visible"' : ""}>${escapeHtml(line)}</li>`).join("");
+  translations = { id: bullets, en: [], su: [] };
+  projectSlides = bullets.map(text => ({ type: "text", text }));
+  activeSlide = 0;
+  renderSlideThumbnails();
+  renderSlide(0);
+  renderVersionTexts();
+  $("#slide-counter").textContent = `1/${projectSlides.length}`;
+  $("#slide-progress").value = 0;
   refreshSubtitle();
-  $("#recent-title").textContent = currentFile?.name || title.replace(/\n/g, " ");
-  $("#recent-description").textContent = currentFile
-    ? `Bahan dipilih di perangkat ini: ${currentFile.name}. Preview gerak masih berupa contoh.`
-    : "Naskah diperbarui. Buka Preview untuk melihat animasi contoh.";
+  $("#recent-title").textContent = title.replace(/\n/g, " ");
+  $("#recent-description").textContent = "Naskah diperbarui. Materi diproses di perangkat ini.";
   setTab("preview");
-  showToast("Preview naskah diperbarui");
+  showToast("Preview diperbarui");
 }
 
 function escapeHtml(text) {
@@ -974,34 +1028,160 @@ function escapeHtml(text) {
 }
 
 function playPreview() {
-  const items = $$("#video-bullets li");
-  if (!items.length) return;
-  clearInterval(slideTimer);
-  items.forEach(item => item.classList.remove("visible"));
+  if (!projectSlides.length) updatePreview($("#script-input").value);
+  const language = $("#content-version").value;
+  if ((language === "en" || language === "su") && projectSlides.some((slide, index) => slide.text && !translations[language]?.[index]?.trim())) {
+    $("#recording-status").textContent = language === "en"
+      ? "Terjemahkan dan periksa semua slide Inggris sebelum memutarnya."
+      : "Isi subtitle Sunda untuk semua slide sebelum memutarnya.";
+    return;
+  }
+  if (previewPlaying) {
+    previewPlaying = false;
+    clearTimeout(slideTimer);
+    slideTimer = undefined;
+    window.speechSynthesis?.cancel();
+    $("#voice-audio").pause();
+    $("#play-button").textContent = "▶";
+    return;
+  }
+  previewPlaying = true;
   activeSlide = 0;
   $("#play-button").textContent = "Ⅱ";
-  const advance = () => {
-    items.forEach((item, index) => item.classList.toggle("visible", index === activeSlide));
-    $("#karaoke").textContent = items[activeSlide].textContent;
-    refreshSubtitle(items[activeSlide].textContent);
-    activeSlide += 1;
-    if (activeSlide >= items.length) {
-      clearInterval(slideTimer);
-      $("#play-button").textContent = "▶";
+  playCurrentSlide();
+}
+
+function slideDuration(slide, language = $("#content-version").value) {
+  const mediaDuration = versionAudioDurations[language] || (language === $("#content-version").value ? Number($("#voice-audio").duration) : 0);
+  if (versionAudioUrls[language] && Number.isFinite(mediaDuration) && mediaDuration > 0) {
+    const wordCounts = projectSlides.map(item => Math.max(1, (item.text || "").trim().split(/\s+/).length));
+    const totalWords = wordCounts.reduce((sum, count) => sum + count, 0);
+    return Math.max(500, mediaDuration * 1000 * (Math.max(1, (slide.text || "").trim().split(/\s+/).length) / totalWords));
+  }
+  const words = Math.max(1, (slide.text || "").trim().split(/\s+/).length);
+  const speed = { slow: 0.43, normal: 0.32, fast: 0.23 }[$("#slide-speed").value] || 0.43;
+  return Math.max(1800, words * speed * 1000);
+}
+
+function preferredTtsVoice(language) {
+  const voices = speechSynthesis.getVoices().filter(voice => voice.lang.toLowerCase().startsWith(language.toLowerCase()));
+  const gender = $("#voice-select").value;
+  const names = gender === "female" ? /female|woman|zira|samantha|susan|karen|aria/i : /male|man|david|mark|guy|alex/i;
+  return voices.find(voice => names.test(voice.name)) || voices[0];
+}
+
+function playCurrentSlide() {
+  if (!previewPlaying) return;
+  if (activeSlide >= projectSlides.length) {
+    previewPlaying = false;
+    slideTimer = undefined;
+    $("#play-button").textContent = "▶";
+    return;
+  }
+  renderSlide(activeSlide);
+  const slide = projectSlides[activeSlide];
+  const selectedVersion = $("#content-version").value;
+  const voiceLine = translations[selectedVersion]?.[activeSlide] || slide.text || "";
+  $("#karaoke").textContent = voiceLine || `Slide ${activeSlide + 1}`;
+  refreshSubtitle(voiceLine);
+  const duration = slideDuration(slide);
+  if (selectedVersion === "en" && voiceLine && "speechSynthesis" in window) {
+    $("#voice-audio").pause();
+    const utterance = new SpeechSynthesisUtterance(voiceLine);
+    utterance.lang = "en-US";
+    utterance.rate = 0.9;
+    const voice = preferredTtsVoice("en-US");
+    if (voice) utterance.voice = voice;
+    else $("#recording-status").textContent = "Voice English US belum terdaftar; browser akan memakai suara sistem.";
+    speechSynthesis.cancel();
+    utterance.onend = () => {
+      if (!previewPlaying) return;
+      if (activeSlide < projectSlides.length) slideTimer = setTimeout(playCurrentSlide, 700);
+      else { previewPlaying = false; slideTimer = undefined; $("#play-button").textContent = "▶"; }
+    };
+    speechSynthesis.speak(utterance);
+  } else if (activeAudioUrl) {
+    const audio = $("#voice-audio");
+    if (activeSlide === 1) {
+      audio.currentTime = 0;
+      audio.play().catch(error => $("#recording-status").textContent = `Audio tidak dapat diputar: ${error.message}`);
     }
-  };
-  advance();
-  slideTimer = setInterval(advance, 1250);
+  }
+  $("#slide-counter").textContent = `${activeSlide + 1}/${projectSlides.length}`;
+  $("#slide-progress").value = ((activeSlide + 1) / projectSlides.length) * 100;
+  activeSlide += 1;
+  if (selectedVersion !== "en" || !slide.text || !("speechSynthesis" in window)) {
+    slideTimer = setTimeout(() => { slideTimer = setTimeout(playCurrentSlide, 700); }, duration);
+  }
+}
+
+function renderSlide(index) {
+  const slide = projectSlides[index];
+  if (!slide) return;
+  $("#video-bullets").innerHTML = slide.type === "text" ? `<li class="visible">${escapeHtml(slide.text)}</li>` : "";
+  const image = $("#preview-image");
+  const video = $("#preview-video");
+  const content = $(".slide-content");
+  image.hidden = slide.type !== "image";
+  video.hidden = slide.type !== "video";
+  content.hidden = slide.type === "image" || slide.type === "video";
+  [image, video, content].forEach(element => {
+    element.classList.remove("slide-fade");
+    if (!element.hidden) requestAnimationFrame(() => element.classList.add("slide-fade"));
+  });
+  if (slide.type === "image") image.src = slide.src;
+  if (slide.type === "video") {
+    if (video.src !== slide.src) video.src = slide.src;
+  } else video.pause();
+}
+
+function renderSlideThumbnails() {
+  $("#slide-thumbnails").replaceChildren(...projectSlides.map((slide, index) => {
+    const card = document.createElement("article");
+    card.className = "slide-thumb";
+    card.dataset.action = "select-slide";
+    card.dataset.index = String(index);
+    const preview = slide.type === "video" ? document.createElement("video") : slide.type === "image" ? document.createElement("img") : document.createElement("span");
+    if (slide.type !== "text") preview.src = slide.src;
+    else preview.textContent = slide.text;
+    preview.alt = slide.type === "text" ? "" : `Slide ${index + 1}`;
+    card.append(preview);
+    const label = document.createElement("small");
+    label.textContent = `${index + 1}. ${slide.text || slide.type}`;
+    card.append(label);
+    const replace = document.createElement("button");
+    replace.type = "button";
+    replace.className = "text-button";
+    replace.textContent = "Ganti";
+    replace.dataset.action = "replace-slide";
+    replace.dataset.index = String(index);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "text-button";
+    remove.textContent = "Hapus";
+    remove.dataset.action = "delete-slide";
+    remove.dataset.index = String(index);
+    card.append(replace, remove);
+    return card;
+  }));
+}
+
+function activateSlides(slides, scriptText) {
+  projectSlides = slides;
+  translations.id = slides.map(slide => slide.text || "");
+  if (scriptText !== undefined) $("#script-input").value = scriptText;
+  renderSlideThumbnails();
+  activeSlide = Math.max(0, slides.length - 1);
+  renderSlide(activeSlide);
+  renderVersionTexts();
+  $("#slide-counter").textContent = slides.length ? `${activeSlide + 1}/${slides.length}` : "0/0";
+  $("#upload-error").textContent = "";
+  setTab("preview");
+  showToast(`${slides.length} slide berhasil dimuat`);
 }
 
 function saveTextFile(filename, text) {
-  const file = new Blob([text], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(file);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveBlob(filename, new Blob([text], { type: "text/plain;charset=utf-8" }));
 }
 
 function preparePack() {
@@ -1014,8 +1194,8 @@ function preparePack() {
     $("#affiliate-link").focus();
     return;
   }
-  const pack = `SLIDEPULSE STUDIO — PAKET KONTEN\n\nJudul:\n${title}\n\nCaption:\n${caption}\n\nTagar:\n${tags}${affiliate ? `\n\nLink produk:\n${affiliate}` : ""}${currentFile ? `\n\nBahan media terpilih di perangkat: ${currentFile.name}\nCatatan: file media tidak disalin ke paket teks.` : ""}\n\nStatus: disiapkan untuk dibagikan manual. Belum dipublikasikan ke platform.\n`;
-  saveTextFile("slidepulse-paket-konten.txt", pack);
+  const pack = `SLIDEPULSE STUDIO — PAKET KONTEN\n\nJudul:\n${title}\n\nCaption:\n${caption}\n\nTagar:\n${tags}${affiliate ? `\n\nLink produk:\n${affiliate}` : ""}\n\nStatus: disiapkan untuk dibagikan manual. Belum dipublikasikan ke platform.\n`;
+  saveTextFile("slidepulse-paket-konten.txt", `\uFEFF${pack}`);
   $("#status-log").textContent = `Paket caption dibuat pada ${new Date().toLocaleTimeString("id-ID")}. Belum dipublikasikan.`;
   showToast("Paket konten diunduh");
 }
@@ -1401,13 +1581,21 @@ function setVisitorMode() {
 }
 
 async function installApp() {
+  const installed = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  if (installed) {
+    setInstalledState(true);
+    return;
+  }
   if (installPrompt) {
     installPrompt.prompt();
     const result = await installPrompt.userChoice;
-    showToast(result.outcome === "accepted" ? "Aplikasi ditambahkan ke layar utama" : "Pemasangan dibatalkan");
+    if (result.outcome === "accepted") {
+      setInstalledState(true);
+      showToast("Aplikasi ditambahkan ke layar utama");
+    } else showToast("Pemasangan dibatalkan");
     installPrompt = undefined;
   } else {
-    openDialog("Pasang SlidePulse", `<p>Gunakan menu browser untuk memasang aplikasi:</p><ul><li><b>Android:</b> menu ⋮ → Install aplikasi / Tambahkan ke layar utama.</li><li><b>iPhone:</b> Safari → Bagikan → Add to Home Screen.</li></ul><p>Pastikan halaman dibuka melalui HTTPS.</p>`);
+    openDialog("Pasang SlidePulse", `<p>Untuk memasang dari Chrome Android:</p><ol><li>Buka menu titik tiga Chrome.</li><li>Pilih <b>Tambahkan ke Layar Utama</b> atau <b>Install aplikasi</b>.</li><li>Konfirmasi pemasangan.</li></ol><p>Jika opsi belum muncul, buka tautan publik lewat HTTPS dan muat ulang halaman.</p>`);
   }
 }
 
@@ -1434,7 +1622,8 @@ document.addEventListener("click", async event => {
     case "profile": setTab("profile"); break;
     case "notifications": openDialog("Notifikasi", "<p>Belum ada notifikasi baru.</p>"); break;
     case "create": createDialog(); break;
-    case "choose-file": ($("#dialog-file") || $("#file-input")).click(); break;
+    case "upload-media": $("#media-input").click(); break;
+    case "upload-document": $("#document-input").click(); break;
     case "make-preview": {
       const input = $("#dialog-script")?.value || $("#script-input").value;
       if (input.trim()) $("#script-input").value = input;
@@ -1445,6 +1634,20 @@ document.addEventListener("click", async event => {
     case "update-preview": updatePreview($("#script-input").value); break;
     case "play": playPreview(); break;
     case "prepare-pack": preparePack(); break;
+    case "download-video": await exportVideo($("#content-version").value); break;
+    case "download-indonesian": await exportVideo("id"); break;
+    case "download-english": await exportVideo("en"); break;
+    case "download-sundanese": await exportVideo("su"); break;
+    case "start-recording": await startVoiceRecording(); break;
+    case "stop-recording": stopVoiceRecording(); break;
+    case "play-recording": $("#voice-audio").currentTime = 0; await $("#voice-audio").play(); break;
+    case "redo-recording": clearVoiceRecording(); await startVoiceRecording(); break;
+    case "delete-recording": clearVoiceRecording(); break;
+    case "make-english": await translateEnglish(); break;
+    case "play-english": playEnglishVoice(); break;
+    case "replace-slide": $("#media-input").dataset.replaceIndex = button.dataset.index; $("#media-input").click(); break;
+    case "delete-slide": deleteSlide(Number(button.dataset.index)); break;
+    case "select-slide": activeSlide = Number(button.dataset.index); renderSlide(activeSlide); refreshSubtitle(projectSlides[activeSlide]?.text || ""); $("#slide-counter").textContent = `${activeSlide + 1}/${projectSlides.length}`; break;
     case "select-all-platforms": $$("#share-platform-options input").forEach(input => input.checked = true); break;
     case "clear-platforms": $$("#share-platform-options input").forEach(input => input.checked = false); break;
     case "select-all-live-platforms": selectLivePlatforms(livePlatforms.map(([id]) => id)); break;
@@ -1546,24 +1749,513 @@ document.addEventListener("click", async event => {
     case "mute-live": setMute(button, "Unmute audio live", "Mute audio live"); break;
     case "download-brand": saveTextFile("slidepulse-brand-kit.txt", "SlidePulse Studio\nBiru elektrik #0066FF\nBiru terang #00A3FF\nLime #C6FF00\nNavy #08122B"); showToast("Panduan warna diunduh"); break;
     case "install": await installApp(); break;
+    case "share-app": shareAppDialog(); break;
+    case "share-app-whatsapp": {
+      const text = `SlidePulse Studio: ${appPublicUrl()}`;
+      const opened = window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+      if (opened) opened.opener = null;
+      else showToast("WhatsApp tidak dapat dibuka dari browser ini.");
+      break;
+    }
+    case "copy-app-link": await copyAppLink(); break;
   }
 });
 
-function handleFileSelection(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  currentFile = file;
-  $("#recent-title").textContent = file.name;
-  $("#recent-description").textContent = `Berkas dipilih di perangkat: ${file.name}. Berkas tidak diunggah otomatis; gunakan antrean berbagi untuk menyiapkannya.`;
-  $("#script-input").value = file.name.replace(/\.[^.]+$/, "");
-  if (dialog.open) closeDialog();
-  showToast("Berkas dipilih di perangkat");
+async function handleMediaUpload(event) {
+  const file = event.target.files?.[0];
+  const replaceIndex = event.target.dataset.replaceIndex;
+  delete event.target.dataset.replaceIndex;
   event.target.value = "";
+  if (!file) return;
+  try {
+    if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) throw new Error("Pilih berkas foto atau video yang didukung.");
+    const url = URL.createObjectURL(file);
+    mediaUrls.add(url);
+    if (file.type.startsWith("image/")) {
+      const image = new Image();
+      image.src = url;
+      try { await image.decode(); } catch { throw new Error("Foto tidak dapat dibuka. Pastikan berkas JPG, PNG, atau WebP tidak rusak."); }
+    }
+    const slide = { type: file.type.startsWith("video/") ? "video" : "image", src: url, file, text: "" };
+    if (replaceIndex !== undefined) {
+      const replaced = projectSlides.splice(Number(replaceIndex), 1, slide)[0];
+      if (replaced?.src && mediaUrls.has(replaced.src)) { URL.revokeObjectURL(replaced.src); mediaUrls.delete(replaced.src); }
+      activeSlide = Number(replaceIndex);
+    }
+    else projectSlides.push(slide);
+    currentFile = file;
+    activateSlides(projectSlides);
+  } catch (error) {
+    $("#upload-error").textContent = error.message || "Berkas media gagal dimuat.";
+  }
 }
 
-$("#file-input").addEventListener("change", handleFileSelection);
-dialog.addEventListener("change", event => {
-  if (event.target instanceof HTMLInputElement && event.target.id === "dialog-file") handleFileSelection(event);
+async function handleDocumentUpload(event) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) return;
+  const name = file.name.toLowerCase();
+  try {
+    if (name.endsWith(".txt") || file.type === "text/plain") {
+      const text = await file.text();
+      if (!text.trim()) throw new Error("File teks kosong.");
+      $("#script-input").value = text;
+      currentFile = file;
+      updatePreview(text);
+      return;
+    }
+    if (name.endsWith(".pdf") || file.type === "application/pdf") {
+      const { renderPdfPages } = await import("./pdf-thumbnail.js");
+      const pages = await renderPdfPages(file);
+      activateSlides(pages.map((src, index) => ({ type: "image", src, text: `Halaman ${index + 1}` })));
+      currentFile = file;
+      return;
+    }
+    if (name.endsWith(".pptx")) {
+      const slides = await readPptxSlides(file);
+      if (!slides.length) throw new Error("PPTX tidak berisi slide yang dapat dibaca.");
+      activateSlides(slides);
+      currentFile = file;
+      return;
+    }
+    throw new Error("Format ini belum didukung. Pilih PDF, PPTX, atau TXT. File PPT lama (.ppt) perlu disimpan ulang sebagai .pptx.");
+  } catch (error) {
+    $("#upload-error").textContent = error.message || "Dokumen gagal diproses.";
+  }
+}
+
+async function readPptxSlides(file) {
+  const buffer = await file.arrayBuffer();
+  const view = new DataView(buffer);
+  let end = -1;
+  for (let offset = Math.max(0, buffer.byteLength - 65557); offset <= buffer.byteLength - 22; offset += 1) {
+    if (view.getUint32(offset, true) === 0x06054b50) end = offset;
+  }
+  if (end < 0) throw new Error("File PPTX tidak memiliki arsip ZIP yang valid.");
+  const count = view.getUint16(end + 10, true);
+  let cursor = view.getUint32(end + 16, true);
+  const entries = new Map();
+  for (let index = 0; index < count; index += 1) {
+    if (view.getUint32(cursor, true) !== 0x02014b50) throw new Error("Struktur PPTX tidak valid.");
+    const method = view.getUint16(cursor + 10, true);
+    const size = view.getUint32(cursor + 20, true);
+    const nameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const commentLength = view.getUint16(cursor + 32, true);
+    const localOffset = view.getUint32(cursor + 42, true);
+    const path = new TextDecoder().decode(new Uint8Array(buffer, cursor + 46, nameLength));
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const compressed = new Uint8Array(buffer, dataStart, size);
+    let data;
+    if (method === 0) data = compressed;
+    else if (method === 8 && "DecompressionStream" in window) {
+      data = new Uint8Array(await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    } else throw new Error("Perangkat tidak mendukung kompresi PPTX ini.");
+    entries.set(path, data);
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  const decoder = new TextDecoder();
+  const slideNames = [...entries.keys()].filter(path => /^ppt\/slides\/slide\d+\.xml$/.test(path)).sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
+  const output = [];
+  for (const path of slideNames) {
+    const xml = new DOMParser().parseFromString(decoder.decode(entries.get(path)), "application/xml");
+    const text = [...xml.getElementsByTagNameNS("*", "t")].map(node => node.textContent.trim()).filter(Boolean).join(" ");
+    const number = path.match(/slide(\d+)/)[1];
+    output.push({ type: "text", text: text || `Slide ${number}` });
+    const relPath = path.replace("slides/", "slides/_rels/") + ".rels";
+    if (!entries.has(relPath)) continue;
+    const rels = new DOMParser().parseFromString(decoder.decode(entries.get(relPath)), "application/xml");
+    for (const rel of rels.getElementsByTagName("Relationship")) {
+      if (!rel.getAttribute("Type")?.endsWith("/image")) continue;
+      const imagePath = new URL(rel.getAttribute("Target"), "http://ppt/ppt/slides/").pathname.replace(/^\/+/, "");
+      const imageData = entries.get(imagePath) || entries.get(`ppt/${imagePath}`);
+      if (!imageData) continue;
+      const extension = imagePath.split(".").pop().toLowerCase();
+      const mime = ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" })[extension];
+      if (!mime) continue;
+      const src = URL.createObjectURL(new Blob([imageData], { type: mime }));
+      mediaUrls.add(src);
+      output.push({ type: "image", src, text: text || `Slide ${number}` });
+    }
+  }
+  return output;
+}
+
+function deleteSlide(index) {
+  if (!Number.isInteger(index) || index < 0 || index >= projectSlides.length) return;
+  const [removed] = projectSlides.splice(index, 1);
+  if (removed.src && mediaUrls.has(removed.src)) {
+    URL.revokeObjectURL(removed.src);
+    mediaUrls.delete(removed.src);
+  }
+  renderSlideThumbnails();
+  renderSlide(Math.min(index, projectSlides.length - 1));
+  $("#slide-counter").textContent = projectSlides.length ? `${Math.min(index + 1, projectSlides.length)}/${projectSlides.length}` : "0/0";
+}
+
+async function startVoiceRecording() {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    $("#recording-status").textContent = "Perekaman tidak tersedia. Buka aplikasi melalui HTTPS pada browser yang mendukung MediaRecorder.";
+    return;
+  }
+  try {
+    recordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recordingChunks = [];
+    recordingRecorder = new MediaRecorder(recordingStream);
+    recordingRecorder.addEventListener("dataavailable", event => { if (event.data.size) recordingChunks.push(event.data); });
+    recordingRecorder.addEventListener("stop", () => {
+      recordingBlob = new Blob(recordingChunks, { type: recordingRecorder.mimeType || "audio/webm" });
+      versionRecordings[recordingVersion] = recordingBlob;
+      setVersionAudio(recordingVersion, URL.createObjectURL(recordingBlob));
+      recordingStream?.getTracks().forEach(track => track.stop());
+      recordingStream = undefined;
+      $("#recording-status").textContent = `Rekaman siap · ${formatDuration(Date.now() - recordingStartedAt)}`;
+      setRecordingButtons(false, true);
+    }, { once: true });
+    recordingStartedAt = Date.now();
+    recordingVersion = $("#content-version").value;
+    recordingRecorder.start();
+    setRecordingButtons(true, false);
+    $("#recording-status").textContent = "Merekam · 00:00";
+    recordingTimer = setInterval(() => $("#recording-status").textContent = `Merekam · ${formatDuration(Date.now() - recordingStartedAt)}`, 500);
+  } catch (error) {
+    $("#recording-status").textContent = error.name === "NotAllowedError" || error.name === "PermissionDeniedError"
+      ? "Izin mikrofon ditolak. Izinkan mikrofon di pengaturan situs, lalu coba lagi."
+      : `Mikrofon tidak dapat digunakan: ${error.message}`;
+  }
+}
+
+function setRecordingButtons(recording, available) {
+  $('[data-action="start-recording"]').disabled = recording;
+  $('[data-action="stop-recording"]').disabled = !recording;
+  $('[data-action="play-recording"]').disabled = !available;
+  $('[data-action="redo-recording"]').disabled = recording;
+  $('[data-action="delete-recording"]').disabled = !available;
+  $("#content-version").disabled = recording;
+}
+
+function stopVoiceRecording() {
+  if (recordingRecorder?.state === "recording") recordingRecorder.stop();
+  clearInterval(recordingTimer);
+}
+
+function clearVoiceRecording() {
+  stopVoiceRecording();
+  recordingBlob = undefined;
+  const language = $("#content-version").value;
+  versionRecordings[language] = null;
+  setVersionAudio(language, "");
+  $("#recording-status").textContent = "Belum ada rekaman.";
+  setRecordingButtons(false, false);
+}
+
+function setActiveAudio(url) {
+  setVersionAudio($("#content-version").value, url);
+}
+
+function setVersionAudio(language, url) {
+  const previous = versionAudioUrls[language];
+  if (previous && previous !== url) {
+    URL.revokeObjectURL(previous);
+    mediaUrls.delete(previous);
+  }
+  if (previous !== url) versionAudioDurations[language] = 0;
+  versionAudioUrls[language] = url;
+  if (url) mediaUrls.add(url);
+  if ($("#content-version").value === language) activateVersionAudio(language);
+}
+
+function activateVersionAudio(language) {
+  activeAudioUrl = versionAudioUrls[language] || "";
+  const audio = $("#voice-audio");
+  audio.pause();
+  audio.src = activeAudioUrl;
+  audio.hidden = !activeAudioUrl;
+  setRecordingButtons(false, Boolean(versionRecordings[language]));
+  $("#recording-status").textContent = versionRecordings[language]
+    ? `Rekaman ${language.toUpperCase()} siap.`
+    : activeAudioUrl ? `Audio aktif untuk versi ${language.toUpperCase()}.` : `Belum ada audio untuk versi ${language.toUpperCase()}.`;
+}
+
+function formatDuration(milliseconds) {
+  const seconds = Math.floor(milliseconds / 1000);
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function renderVersionTexts() {
+  const root = $("#version-texts");
+  const language = $("#content-version").value;
+  const values = projectSlides.map((_, index) => translations[language]?.[index] || "");
+  root.replaceChildren(...values.map((text, index) => {
+    const label = document.createElement("label");
+    label.className = "field-label";
+    label.textContent = `${language === "en" ? "English" : language === "su" ? "Sunda" : "Indonesia"} · Slide ${index + 1}`;
+    const input = document.createElement("textarea");
+    input.rows = 2;
+    input.value = text;
+    input.dataset.version = language;
+    input.dataset.index = String(index);
+    label.append(input);
+    return label;
+  }));
+}
+
+async function translateEnglish() {
+  if (!window.Translator?.create) {
+    $("#recording-status").textContent = "Terjemahan AI belum tersedia di browser ini. Naskah Inggris tidak dibuat agar terjemahan tidak keliru.";
+    return;
+  }
+  try {
+    $("#recording-status").textContent = "Memeriksa ketersediaan penerjemah AI di perangkat…";
+    if (window.Translator.availability) {
+      const availability = await window.Translator.availability({ sourceLanguage: "id", targetLanguage: "en" });
+      if (availability === "unavailable") throw new Error("Model terjemahan Indonesia–Inggris tidak tersedia di browser ini.");
+      if (availability === "downloadable") $("#recording-status").textContent = "Mengunduh model penerjemah di perangkat. Tunggu hingga selesai…";
+    } else $("#recording-status").textContent = "Menyiapkan penerjemah AI…";
+    const translator = await window.Translator.create({ sourceLanguage: "id", targetLanguage: "en" });
+    translations.en = await Promise.all(projectSlides.map(async slide => {
+      const text = slide.text || "";
+      if (!text) return "";
+      const protectedText = text.replace(/Kang Sudirman|SlidePulse Studio/g, value => `[[${value}]]`);
+      return (await translator.translate(protectedText)).replace(/\[\[(Kang Sudirman|SlidePulse Studio)\]\]/g, "$1");
+    }));
+    $("#content-version").value = "en";
+    renderVersionTexts();
+    $("#recording-status").textContent = "Versi Inggris selesai diterjemahkan. Suara pria memakai voice English US yang tersedia di perangkat.";
+  } catch (error) {
+    $("#recording-status").textContent = `Terjemahan Inggris gagal: ${error.message}`;
+  }
+}
+
+function playEnglishVoice() {
+  if (!translations.en.length || !("speechSynthesis" in window)) {
+    $("#recording-status").textContent = "Buat versi Inggris terlebih dahulu dan pastikan browser mendukung suara TTS.";
+    return;
+  }
+  speechSynthesis.cancel();
+  $("#voice-audio").pause();
+  let index = 0;
+  const speakNext = () => {
+    if (index >= translations.en.length) return;
+    const text = translations.en[index];
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "en-US";
+    utterance.rate = 0.9;
+    const voice = preferredTtsVoice("en-US");
+    if (voice) utterance.voice = voice;
+    else $("#recording-status").textContent = "Voice English US belum terdaftar; browser akan memakai suara sistem.";
+    utterance.onstart = () => {
+      activeSlide = index;
+      renderSlide(index);
+      refreshSubtitle(text);
+      $("#slide-counter").textContent = `${index + 1}/${translations.en.length}`;
+    };
+    utterance.onend = () => {
+      index += 1;
+      if (index < translations.en.length) setTimeout(speakNext, 700);
+    };
+    speechSynthesis.speak(utterance);
+  };
+  speakNext();
+}
+
+async function exportVideo(language) {
+  if (!projectSlides.length) {
+    $("#upload-error").textContent = "Tambahkan slide sebelum merender video.";
+    return;
+  }
+  if ((language === "en" || language === "su") && projectSlides.some((slide, index) => slide.text && !translations[language]?.[index]?.trim())) {
+    $("#upload-error").textContent = language === "en"
+      ? "Buat dan periksa terjemahan Inggris setiap slide sebelum mengunduh versi ini."
+      : "Isi subtitle Sunda untuk setiap slide sebelum mengunduh versi ini.";
+    return;
+  }
+  if (!versionAudioUrls[language]) {
+    $("#upload-error").textContent = `Pilih atau rekam sumber audio untuk versi ${language.toUpperCase()} sebelum mengekspor video.`;
+    return;
+  }
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+    $("#upload-error").textContent = "Browser ini belum mendukung ekspor video dari canvas.";
+    return;
+  }
+  const progress = $("#render-progress");
+  progress.hidden = false;
+  progress.value = 0;
+  $("#upload-error").textContent = "";
+  const canvas = document.createElement("canvas");
+  canvas.width = 720;
+  canvas.height = 1280;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    $("#upload-error").textContent = "Canvas tidak dapat dibuat di perangkat ini.";
+    return;
+  }
+  let stream;
+  let audioContext;
+  let mediaSource;
+  let audioDestination;
+  const exportAudio = versionAudioUrls[language];
+  let exportAudioElement;
+  const audio = $("#voice-audio");
+  try {
+    stream = canvas.captureStream(30);
+    if (exportAudio) {
+      audioContext = new AudioContext();
+      const resumed = audioContext.resume();
+      exportAudioElement = new Audio(exportAudio);
+      exportAudioElement.preload = "metadata";
+      await new Promise((resolve, reject) => {
+        if (Number.isFinite(exportAudioElement.duration)) return resolve();
+        exportAudioElement.addEventListener("loadedmetadata", resolve, { once: true });
+        exportAudioElement.addEventListener("error", () => reject(new Error("Audio untuk versi ini tidak dapat dibuka.")), { once: true });
+      });
+      versionAudioDurations[language] = exportAudioElement.duration;
+      mediaSource = audioContext.createMediaElementSource(exportAudioElement);
+      audioDestination = audioContext.createMediaStreamDestination();
+      mediaSource.connect(audioDestination);
+      mediaSource.connect(audioContext.destination);
+      audioDestination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+      await resumed;
+    }
+    const mimeType = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus"]
+      .find(type => MediaRecorder.isTypeSupported(type));
+    if (!mimeType) throw new Error("Browser tidak mendukung format video yang dapat direkam.");
+    const recorder = new MediaRecorder(stream, { mimeType });
+    const chunks = [];
+    recorder.addEventListener("dataavailable", event => { if (event.data.size) chunks.push(event.data); });
+    const stopped = new Promise(resolve => recorder.addEventListener("stop", resolve, { once: true }));
+    recorder.start();
+    if (exportAudioElement) await exportAudioElement.play();
+    let elapsed = 0;
+    const total = projectSlides.reduce((sum, slide) => sum + slideDuration(slide, language) + 700, 0);
+    for (let index = 0; index < projectSlides.length; index += 1) {
+      const slide = projectSlides[index];
+      await drawExportSlide(context, slide, language);
+      const duration = slideDuration(slide, language);
+      await new Promise(resolve => setTimeout(resolve, duration));
+      elapsed += duration + 700;
+      progress.value = Math.min(99, (elapsed / total) * 100);
+      await new Promise(resolve => setTimeout(resolve, 700));
+    }
+    recorder.stop();
+    await stopped;
+    generatedVideoBlob = new Blob(chunks, { type: mimeType.split(";")[0] });
+    saveBlob(`slidepulse-video-${language}.${mimeType.includes("mp4") ? "mp4" : "webm"}`, generatedVideoBlob);
+    progress.value = 100;
+    $("#redownload-video").hidden = false;
+    showToast("Video selesai dirender");
+  } catch (error) {
+    $("#upload-error").textContent = `Video gagal dirender: ${error.message}`;
+  } finally {
+    stream?.getTracks().forEach(track => track.stop());
+    mediaSource?.disconnect();
+    audioDestination?.stream.getTracks().forEach(track => track.stop());
+    await audioContext?.close();
+    if (audio.paused === false) audio.pause();
+  }
+}
+
+async function drawExportSlide(context, slide, language) {
+  context.fillStyle = "#0b1630";
+  context.fillRect(0, 0, 720, 1280);
+  if (slide.type === "image" || slide.type === "video") {
+    const media = slide.type === "image" ? new Image() : document.createElement("video");
+    media.src = slide.src;
+    if (slide.type === "video") {
+      media.muted = true;
+      media.playsInline = true;
+      await new Promise((resolve, reject) => {
+        media.addEventListener("loadeddata", resolve, { once: true });
+        media.addEventListener("error", () => reject(new Error("Video slide tidak dapat dibaca.")), { once: true });
+      });
+      await media.play();
+    } else await media.decode();
+    const sourceWidth = media.videoWidth || media.width;
+    const sourceHeight = media.videoHeight || media.height;
+    const scale = Math.max(720 / sourceWidth, 1280 / sourceHeight);
+    const width = sourceWidth * scale;
+    const height = sourceHeight * scale;
+    context.drawImage(media, (720 - width) / 2, (1280 - height) / 2, width, height);
+    if (slide.type === "video") media.pause();
+  } else {
+    context.fillStyle = "#fff";
+    context.font = "bold 28px sans-serif";
+    context.textAlign = "center";
+      const text = (translations[language]?.[projectSlides.indexOf(slide)] || slide.text || "").toUpperCase();
+    wrapCanvasText(context, text, 620, 560, 46);
+  }
+  const index = projectSlides.indexOf(slide);
+  const subtitle = translations[language]?.[index] || slide.text || "";
+  context.fillStyle = "#08122bcc";
+  context.fillRect(36, 1060, 648, 150);
+  context.fillStyle = "white";
+  context.font = "bold 28px sans-serif";
+  context.textAlign = "center";
+  wrapCanvasText(context, subtitle.toUpperCase(), 600, 1100, 40);
+}
+
+function wrapCanvasText(context, text, maxWidth, startY, lineHeight) {
+  const words = text.split(/\s+/);
+  let line = "";
+  let y = startY;
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (context.measureText(next).width > maxWidth && line) {
+      context.fillText(line, 360, y);
+      line = word;
+      y += lineHeight;
+    } else line = next;
+  }
+  if (line) context.fillText(line, 360, y);
+}
+
+function saveBlob(filename, blob) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function onAudioUpload(event) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) return;
+  if (!file.type.startsWith("audio/")) {
+    $("#recording-status").textContent = "Pilih file audio yang valid.";
+    return;
+  }
+  recordingBlob = undefined;
+  versionRecordings[$("#content-version").value] = null;
+  setRecordingButtons(false, false);
+  setActiveAudio(URL.createObjectURL(file));
+  $("#recording-status").textContent = `Audio aktif: ${file.name}`;
+}
+
+$("#media-input").addEventListener("change", handleMediaUpload);
+$("#document-input").addEventListener("change", handleDocumentUpload);
+$("#audio-input").addEventListener("change", onAudioUpload);
+$("#voice-audio").addEventListener("loadedmetadata", () => {
+  if (!Number.isFinite($("#voice-audio").duration)) return;
+  const language = Object.keys(versionAudioUrls).find(key => versionAudioUrls[key] === $("#voice-audio").src);
+  if (language) versionAudioDurations[language] = $("#voice-audio").duration;
+});
+$("#content-version").addEventListener("change", () => {
+  activateVersionAudio($("#content-version").value);
+  renderVersionTexts();
+  const text = translations[$("#content-version").value]?.[activeSlide] || projectSlides[activeSlide]?.text || "";
+  refreshSubtitle(text);
+});
+$("#voice-select").addEventListener("change", () => {
+  $(".voice-settings summary").textContent = `${$("#voice-select").selectedOptions[0].textContent} · pengaturan`;
+});
+$("#version-texts").addEventListener("input", event => {
+  const input = event.target;
+  if (!(input instanceof HTMLTextAreaElement) || !input.dataset.version) return;
+  translations[input.dataset.version][Number(input.dataset.index)] = input.value;
 });
 dialog.addEventListener("click", event => {
   if (event.target === dialog) closeDialog();
@@ -1743,7 +2435,14 @@ adTrack.addEventListener("touchend", event => {
 window.addEventListener("beforeinstallprompt", event => {
   event.preventDefault();
   installPrompt = event;
+  const installButton = $("#install-app");
+  if (installButton) installButton.textContent = "Install Aplikasi";
 });
+window.addEventListener("appinstalled", () => {
+  installPrompt = undefined;
+  setInstalledState(true);
+});
+setInstalledState(window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true);
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(error => console.warn("Service worker tidak terdaftar:", error)));
