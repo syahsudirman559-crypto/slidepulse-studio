@@ -165,6 +165,11 @@ dialog::backdrop { background: #06112c99; backdrop-filter: blur(3px); }
 .transaction-panel { min-height: 180px; }
 .transaction-panel p { margin: 30px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
 .live-layout { grid-template-columns: minmax(0, 1fr) minmax(260px, .8fr); }
+.live-schedule { margin-bottom: 20px; }
+.live-schedule .section-heading { margin: 0 0 15px; }
+.live-schedule .field-label { max-width: 420px; }
+.live-schedule-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.live-schedule-countdown { margin: 14px 0 0; color: var(--blue); font-size: 14px; font-weight: 700; }
 .live-controls .field-label { margin-bottom: 13px; }
 .live-controls textarea { min-height: 82px; }
 .live-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }

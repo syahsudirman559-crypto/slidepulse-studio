@@ -15,6 +15,9 @@ let visitorMode = false;
 let brandLogoData = "";
 let liveTimer;
 let liveViewersTimer;
+let liveScheduleTimer;
+let liveScheduleTimestamp = null;
+let liveScheduleMessage = "";
 let microphoneStream;
 let microphoneContext;
 let microphoneFrame;
@@ -23,6 +26,7 @@ let thumbnailUrl;
 const SHARE_QUEUE_KEY = "slidepulse-share-queue";
 const LIVE_STATE_KEY = "slidepulse-live-studio";
 const LIVE_SESSION_HISTORY_KEY = "slidepulse-live-session-history";
+const LIVE_SCHEDULE_KEY = "slidepulse-live-schedule";
 let shareQueue;
 let liveSessionHistory = [];
 let liveSessionFeedback = "";
@@ -207,6 +211,86 @@ function renderLiveSessionHistory() {
     }
     list.append(card);
   }
+}
+
+function restoreLiveSchedule() {
+  try {
+    const saved = localStorage.getItem(LIVE_SCHEDULE_KEY);
+    if (!saved) return;
+    const timestamp = Date.parse(saved);
+    if (!Number.isFinite(timestamp)) throw new Error("Format jadwal live tidak valid");
+    liveScheduleTimestamp = timestamp;
+    const localDate = new Date(timestamp - new Date(timestamp).getTimezoneOffset() * 60000);
+    $("#live-schedule-input").value = localDate.toISOString().slice(0, 16);
+  } catch (error) {
+    console.warn("Jadwal live tersimpan tidak valid:", error);
+    liveScheduleMessage = "Jadwal tersimpan tidak dapat dibaca.";
+  }
+}
+
+function updateLiveScheduleCountdown() {
+  const countdown = $("#live-schedule-countdown");
+  $("#delete-live-schedule").hidden = liveScheduleTimestamp === null;
+  if (liveScheduleTimestamp === null) {
+    countdown.textContent = liveScheduleMessage || "Belum ada jadwal live.";
+    return;
+  }
+  const totalSeconds = Math.ceil((liveScheduleTimestamp - Date.now()) / 1000);
+  if (totalSeconds <= 0) {
+    countdown.textContent = "Waktunya Live!";
+    clearInterval(liveScheduleTimer);
+    liveScheduleTimer = undefined;
+    return;
+  }
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  countdown.textContent = `Live dalam ${days} hari ${hours} jam ${minutes} menit ${seconds} detik`;
+}
+
+function startLiveScheduleCountdown() {
+  clearInterval(liveScheduleTimer);
+  updateLiveScheduleCountdown();
+  if (liveScheduleTimestamp !== null && liveScheduleTimestamp > Date.now()) {
+    liveScheduleTimer = setInterval(updateLiveScheduleCountdown, 1000);
+  }
+}
+
+function saveLiveSchedule() {
+  const input = $("#live-schedule-input");
+  if (!input.value || !Number.isFinite(new Date(input.value).getTime())) {
+    input.reportValidity();
+    return;
+  }
+  const timestamp = new Date(input.value).getTime();
+  try {
+    localStorage.setItem(LIVE_SCHEDULE_KEY, new Date(timestamp).toISOString());
+  } catch (error) {
+    console.warn("Jadwal live gagal disimpan:", error);
+    showToast("Jadwal live tidak dapat disimpan di perangkat ini");
+    return;
+  }
+  liveScheduleTimestamp = timestamp;
+  liveScheduleMessage = "";
+  startLiveScheduleCountdown();
+  showToast("Jadwal live disimpan");
+}
+
+function deleteLiveSchedule() {
+  if (liveScheduleTimestamp === null || !window.confirm("Hapus jadwal live ini?")) return;
+  try {
+    localStorage.removeItem(LIVE_SCHEDULE_KEY);
+  } catch (error) {
+    console.warn("Jadwal live gagal dihapus:", error);
+    showToast("Jadwal live tidak dapat dihapus dari perangkat ini");
+    return;
+  }
+  liveScheduleTimestamp = null;
+  liveScheduleMessage = "";
+  $("#live-schedule-input").value = "";
+  startLiveScheduleCountdown();
+  showToast("Jadwal live dihapus");
 }
 
 function renderLiveStudio() {
@@ -946,6 +1030,8 @@ document.addEventListener("click", async event => {
     case "clear-platforms": $$("#share-platform-options input").forEach(input => input.checked = false); break;
     case "select-all-live-platforms": selectLivePlatforms(livePlatforms.map(([id]) => id)); break;
     case "clear-live-platforms": selectLivePlatforms([]); break;
+    case "save-live-schedule": saveLiveSchedule(); break;
+    case "delete-live-schedule": deleteLiveSchedule(); break;
     case "start-share-queue": startShareQueue(); break;
     case "open-next-platform": openNextPlatform(); break;
     case "complete-current-platform": finishCurrentPlatform("Selesai"); break;
@@ -1189,9 +1275,11 @@ renderPlatforms();
 restoreShareQueue();
 restoreLiveState();
 restoreLiveSessionHistory();
+restoreLiveSchedule();
 $("#live-title").value = liveState.title;
 $("#live-description").value = liveState.description;
 renderLiveStudio();
+startLiveScheduleCountdown();
 if (liveState.startedAt) {
   liveTimer = setInterval(showLiveDuration, 1000);
   liveViewersTimer = setInterval(() => {
