@@ -182,6 +182,7 @@ dialog::backdrop { background: #06112c99; backdrop-filter: blur(3px); }
 .live-open-queue h2 { margin-bottom: 8px; }
 .live-open-queue > .button { margin-top: 10px; }
 .live-queue-feedback { min-height: 18px; margin: 10px 0; color: #53617a; font-size: 11px; line-height: 1.5; }
+.live-validation-message { min-height: 18px; margin: 8px 0; color: #bd2f36; font-size: 12px; line-height: 1.5; }
 .live-queue-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .live-queue-actions .button { padding: 0 10px; font-size: 11px; }
 .live-queue-actions #open-next-live-platform { grid-column: 1 / -1; min-height: 48px; }
