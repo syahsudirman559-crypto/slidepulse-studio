@@ -9,6 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
+    <script src="./live-connection.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -216,6 +217,45 @@
           <p id="live-announcement-hint" class="field-note">Simpan jadwal dulu</p>
           <p id="live-schedule-countdown" class="live-schedule-countdown" aria-live="polite">Belum ada jadwal live.</p>
         </section>
+        <section class="panel live-connections" aria-labelledby="live-connections-heading">
+          <div class="section-heading"><div><p class="eyebrow">KREDENSIAL TERSIMPAN DI SERVER</p><h2 id="live-connections-heading">Sambungan Platform</h2></div></div>
+          <p class="field-note">Stream key hanya dikirim ke API server setelah akun terautentikasi. Key tidak disimpan di browser atau dikirim ke analytics. Backend akun dan penyimpanan terenkripsi belum aktif di aplikasi ini.</p>
+          <p id="connection-api-notice" class="connection-api-notice" role="status" aria-live="polite">Memeriksa ketersediaan server...</p>
+          <div class="connection-platforms">
+            <article class="connection-card" data-connection-platform="youtube">
+              <h3>YouTube</h3>
+              <p class="connection-status" id="youtube-connection-status" aria-live="polite">Belum disambungkan</p>
+              <label class="field-label" for="youtube-rtmp-url">RTMP Server URL<input id="youtube-rtmp-url" type="url" inputmode="url" autocomplete="url" placeholder="rtmps://server.example/live"></label>
+              <label class="field-label" for="youtube-stream-key">Stream Key
+                <span class="secret-input-row"><input id="youtube-stream-key" type="password" autocomplete="off" spellcheck="false" placeholder="Masukkan stream key"><button class="button button-outline button-small" type="button" data-action="toggle-stream-key" data-provider="youtube" aria-pressed="false">Tampilkan</button></span>
+              </label>
+              <p id="youtube-connection-message" class="connection-message" role="status" aria-live="polite"></p>
+              <div class="connection-actions">
+                <button class="button button-primary" type="button" data-action="save-live-connection" data-provider="youtube" disabled>Simpan</button>
+                <button class="button button-outline" type="button" data-action="delete-live-connection" data-provider="youtube" disabled>Hapus</button>
+                <button class="button button-outline" type="button" data-action="test-live-connection" data-provider="youtube" disabled>Tes Sambungan</button>
+              </div>
+            </article>
+            <article class="connection-card" data-connection-platform="facebook">
+              <h3>Facebook</h3>
+              <p class="connection-status" id="facebook-connection-status" aria-live="polite">Belum disambungkan</p>
+              <label class="field-label" for="facebook-rtmp-url">RTMP Server URL<input id="facebook-rtmp-url" type="url" inputmode="url" autocomplete="url" placeholder="rtmps://server.example/live"></label>
+              <label class="field-label" for="facebook-stream-key">Stream Key
+                <span class="secret-input-row"><input id="facebook-stream-key" type="password" autocomplete="off" spellcheck="false" placeholder="Masukkan stream key"><button class="button button-outline button-small" type="button" data-action="toggle-stream-key" data-provider="facebook" aria-pressed="false">Tampilkan</button></span>
+              </label>
+              <p id="facebook-connection-message" class="connection-message" role="status" aria-live="polite"></p>
+              <div class="connection-actions">
+                <button class="button button-primary" type="button" data-action="save-live-connection" data-provider="facebook" disabled>Simpan</button>
+                <button class="button button-outline" type="button" data-action="delete-live-connection" data-provider="facebook" disabled>Hapus</button>
+                <button class="button button-outline" type="button" data-action="test-live-connection" data-provider="facebook" disabled>Tes Sambungan</button>
+              </div>
+            </article>
+          </div>
+          <div class="unavailable-platforms" aria-label="Platform belum tersedia">
+            <span>TikTok <b>Belum tersedia</b></span>
+            <span>Instagram <b>Belum tersedia</b></span>
+          </div>
+        </section>
         <div class="live-layout">
           <section class="panel live-controls">
             <div class="field-label">Platform live
@@ -238,13 +278,15 @@
             <button class="button button-outline" type="button" data-action="mute-live" aria-pressed="false">Mute audio live</button>
             <label class="toggle-row"><input id="live-subtitles" type="checkbox"><span>Subtitle live</span></label>
             <p id="live-validation-message" class="live-validation-message" role="alert" aria-live="assertive"></p>
-            <div class="live-actions"><button id="live-start" class="button button-primary" type="button" data-action="start-live">Mulai Live ke Semua</button><button id="live-stop" class="button button-outline" type="button" data-action="stop-live" disabled>Berhenti Live untuk Semua</button></div>
+            <p id="real-live-status" class="connection-message" role="status" aria-live="polite">Live nyata belum siap: sambungkan akun melalui server dan pastikan relay siap.</p>
+            <div class="live-actions"><button id="live-start" class="button button-primary" type="button" data-action="start-live">Mulai Live Demo</button><button id="live-stop" class="button button-outline" type="button" data-action="stop-live" disabled>Berhenti Live Demo</button><button id="live-real-start" class="button button-primary" type="button" data-action="start-real-live" disabled>Mulai Live Nyata</button><button id="live-real-stop" class="button button-outline" type="button" data-action="stop-real-live" disabled>Berhenti Live Nyata</button></div>
           </section>
           <section class="panel live-monitor">
             <div id="thumbnail-preview" class="thumbnail-preview"><span>Pratinjau thumbnail</span></div>
+            <div id="demo-live-monitor">
             <p id="live-status" class="live-status"><span class="status-dot"></span>Belum Live (demo)</p>
             <p>Durasi: <strong id="live-duration">00:00</strong></p>
-            <p>Penonton: <strong id="live-viewers">0</strong> <span class="field-note">(contoh demo)</span></p>
+            <p id="demo-viewers-row">Penonton demo: <strong id="live-viewers">0</strong> <span class="field-note">(angka contoh, bukan penonton nyata)</span></p>
             <section class="live-session-history" aria-labelledby="live-session-history-heading">
               <div class="live-session-history-heading">
                 <h2 id="live-session-history-heading">Sesi terakhir</h2>
@@ -267,10 +309,11 @@
                 <button id="skip-current-live-platform" class="button button-outline" type="button" data-action="skip-current-live-platform" disabled>Lewati</button>
               </div>
             </section>
-            <h2>Komentar contoh</h2><ul id="live-comments" class="live-comments"><li>Semangat live-nya! ✨</li><li>Salam dari Bandung 👋</li></ul>
+            <section id="demo-comments-section"><h2>Komentar contoh (demo)</h2><ul id="live-comments" class="live-comments"><li>Semangat live-nya! ✨</li><li>Salam dari Bandung 👋</li></ul></section>
+            </div>
           </section>
         </div>
-        <div class="notice notice-blue"><b>Demo multistream</b><span>Tombol live hanya menjalankan simulasi di halaman ini; tidak ada siaran yang dikirim. Multistream sungguhan nanti memerlukan server restream dan OAuth/stream key yang disimpan aman di backend. Jangan pernah meminta atau menyimpan stream key, token, kata sandi, atau OTP di frontend.</span></div>
+        <div class="notice notice-blue"><b>Live nyata belum aktif</b><span>Live demo hanya simulasi lokal. Live nyata membutuhkan backend akun, penyimpanan stream key terenkripsi, dan relay WebRTC/WHIP ke RTMP; tombol Live Nyata tetap nonaktif sampai API server melaporkan relay siap.</span></div>
         <div class="notice notice-blue"><b>Tes mikrofon</b><span>Izin mikrofon hanya diminta saat tombol ditekan. Audio hanya dianalisis untuk meter level, tidak direkam atau diunggah.</span></div>
       </section>
 

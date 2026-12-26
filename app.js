@@ -31,6 +31,20 @@ const LIVE_SCHEDULE_KEY = "slidepulse-live-schedule";
 let shareQueue;
 let liveSessionHistory = [];
 let liveSessionFeedback = "";
+const liveConnectionState = {
+  apiAvailable: false,
+  authenticated: false,
+  relayAvailable: false,
+  connections: {
+    youtube: { configured: false, lastFour: "", status: "Belum disambungkan" },
+    facebook: { configured: false, lastFour: "", status: "Belum disambungkan" }
+  }
+};
+let realLiveSession;
+let realLivePeer;
+let realLiveStream;
+let realLiveWhipResource;
+let realLiveStarting = false;
 const livePlatforms = [
   ["youtube", "YouTube", "https://studio.youtube.com/"],
   ["tiktok", "TikTok", "https://www.tiktok.com/live/creator-center"],
@@ -372,11 +386,364 @@ function renderLiveStudio() {
     : next ? "Salin judul dan deskripsi, lalu buka halaman live resmi berikutnya." : "Semua platform dalam antrean sudah diproses.");
   $("#live-start").disabled = active;
   $("#live-stop").disabled = !active;
+  $("#live-start").disabled = active || Boolean(realLiveSession) || realLiveStarting;
+  $("#live-real-stop").disabled = realLiveStarting || !realLiveSession;
+  $("#demo-live-monitor").hidden = Boolean(realLiveSession);
   $("#live-status").innerHTML = active
     ? '<span class="status-dot is-live"></span>Live (demo)'
     : '<span class="status-dot"></span>Belum Live (demo)';
   renderLiveSessionHistory();
   showLiveDuration();
+  renderRealLiveControls();
+}
+
+function renderRealLiveControls() {
+  const selected = liveState.selected.filter(id => ["youtube", "facebook"].includes(id));
+  const ready = LiveConnectionRules.canStartRealLive({
+    authenticated: liveConnectionState.authenticated,
+    relayAvailable: liveConnectionState.relayAvailable,
+    connections: liveConnectionState.connections,
+    selected,
+    demoActive: Boolean(liveState.startedAt),
+    realActive: Boolean(realLiveSession) || realLiveStarting
+  });
+  $("#live-real-start").disabled = !ready || Boolean(liveState.startedAt) || Boolean(realLiveSession) || realLiveStarting;
+  if (realLiveSession && !realLiveStarting) {
+    $("#real-live-status").textContent = "Live nyata sedang berjalan melalui relay. Tidak ada komentar atau penonton demo yang ditampilkan.";
+  } else if (realLiveStarting) {
+    $("#real-live-status").textContent = "Menyambungkan kamera dan mikrofon ke relay...";
+  } else if (!liveConnectionState.apiAvailable) {
+    $("#real-live-status").textContent = "Live nyata belum siap: API akun dan relay belum tersedia.";
+  } else if (!liveConnectionState.authenticated) {
+    $("#real-live-status").textContent = "Live nyata belum siap: masuk ke akun terlebih dahulu.";
+  } else if (!selected.length) {
+    $("#real-live-status").textContent = "Pilih YouTube atau Facebook untuk live nyata.";
+  } else if (!ready) {
+    $("#real-live-status").textContent = "Live nyata belum siap: tes sambungan platform dan tunggu relay server siap.";
+  } else if (liveState.startedAt) {
+    $("#real-live-status").textContent = "Hentikan Live Demo sebelum memulai Live Nyata.";
+  } else {
+    $("#real-live-status").textContent = "Relay dan sambungan terpilih siap. Kamera dan mikrofon akan dikirim saat Live Nyata dimulai.";
+  }
+}
+
+function setConnectionStatus(provider, status, message = "") {
+  if (!["youtube", "facebook"].includes(provider)) return;
+  const item = liveConnectionState.connections[provider];
+  item.status = status;
+  $(`#${provider}-connection-status`).textContent = item.configured && item.lastFour
+    ? `${status} · key berakhir ${LiveConnectionRules.maskKeyLastFour(item.lastFour)}`
+    : status;
+  $(`#${provider}-connection-message`).textContent = message;
+}
+
+function renderConnectionActions() {
+  for (const provider of ["youtube", "facebook"]) {
+    const connection = liveConnectionState.connections[provider];
+    const enabled = liveConnectionState.apiAvailable && liveConnectionState.authenticated;
+    $(`[data-action="save-live-connection"][data-provider="${provider}"]`).disabled = !enabled;
+    $(`[data-action="delete-live-connection"][data-provider="${provider}"]`).disabled = !enabled || !connection.configured;
+    $(`[data-action="test-live-connection"][data-provider="${provider}"]`).disabled = !enabled || !connection.configured;
+    setConnectionStatus(provider, connection.status);
+  }
+  renderRealLiveControls();
+}
+
+function connectionErrorMessage(code, status) {
+  const messages = {
+    UNAUTHENTICATED: "Masuk ke akun terlebih dahulu. Stream key hanya dapat dikelola oleh pemilik akun.",
+    INVALID_RTMP_URL: "URL tidak valid. Gunakan alamat server rtmp:// atau rtmps:// tanpa key pada URL.",
+    RATE_LIMITED: "Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.",
+    RELAY_UNAVAILABLE: "Server relay belum siap. Belum ada siaran yang dikirim.",
+    PROVIDER_REJECTED: "Platform menolak sambungan. Periksa RTMP Server URL dan stream key di dasbor platform.",
+    NOT_FOUND: "Sambungan tidak ditemukan pada akun ini.",
+    FORBIDDEN: "Akses ditolak. Sambungan ini bukan milik akun yang sedang masuk.",
+    SERVER_UNAVAILABLE: "Server sambungan belum aktif. Tidak ada data yang disimpan."
+  };
+  if (messages[code]) return messages[code];
+  if (status === 401) return messages.UNAUTHENTICATED;
+  if (status === 403) return messages.FORBIDDEN;
+  if (status === 404 || status === 503) return messages.SERVER_UNAVAILABLE;
+  if (status === 429) return messages.RATE_LIMITED;
+  return "Permintaan gagal. Coba lagi nanti; stream key tidak ditampilkan kembali.";
+}
+
+function csrfHeaders() {
+  const token = $('meta[name="csrf-token"]')?.content;
+  return token ? { "X-CSRF-Token": token } : {};
+}
+
+async function requestLiveApi(path, options = {}) {
+  const response = await fetch(`/api/live${path}`, {
+    ...options,
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: {
+      Accept: "application/json",
+      ...csrfHeaders(),
+      ...options.headers
+    }
+  });
+  let payload = {};
+  try {
+    payload = await response.json();
+  } catch {
+    // Error details from an API are intentionally not logged or rendered.
+  }
+  return { response, payload };
+}
+
+async function refreshLiveConnections() {
+  try {
+    const { response, payload } = await requestLiveApi("/connections");
+    if (!response.ok || typeof payload.authenticated !== "boolean" || !payload.connections) {
+      throw new Error("api-unavailable");
+    }
+    liveConnectionState.apiAvailable = true;
+    liveConnectionState.authenticated = payload.authenticated;
+    liveConnectionState.relayAvailable = payload.relayAvailable === true;
+    for (const provider of ["youtube", "facebook"]) {
+      if (!liveConnectionState.authenticated) {
+        liveConnectionState.connections[provider] = { configured: false, lastFour: "", status: "Belum disambungkan" };
+        setConnectionStatus(provider, "Belum disambungkan");
+        continue;
+      }
+      const data = payload.connections[provider] || {};
+      const item = liveConnectionState.connections[provider];
+      item.configured = data.configured === true;
+      item.lastFour = typeof data.keyLast4 === "string" ? data.keyLast4.slice(-4) : "";
+      item.status = ["Tersimpan", "Siap Live", "Gagal"].includes(data.status)
+        ? data.status
+        : "Belum disambungkan";
+      const serverMessage = data.errorCode ? connectionErrorMessage(data.errorCode) : "";
+      setConnectionStatus(provider, item.status, serverMessage);
+    }
+    $("#connection-api-notice").textContent = payload.authenticated
+      ? (liveConnectionState.relayAvailable
+        ? "Server akun aktif. Stream key hanya ditampilkan sebagai empat karakter terakhir."
+        : "Server akun aktif, tetapi relay belum siap. Live nyata tetap dinonaktifkan.")
+      : "Silakan masuk ke akun. Stream key hanya dapat disimpan atau dihapus oleh pemilik akun.";
+    renderConnectionActions();
+  } catch {
+    liveConnectionState.apiAvailable = false;
+    liveConnectionState.authenticated = false;
+    liveConnectionState.relayAvailable = false;
+    $("#connection-api-notice").textContent = "Penyimpanan server belum aktif. Tidak ada stream key yang dikirim atau disimpan. Tombol sambungan akan tersedia setelah backend akun dan relay dipasang.";
+    renderConnectionActions();
+  }
+}
+
+async function saveLiveConnection(provider) {
+  const urlInput = $(`#${provider}-rtmp-url`);
+  const keyInput = $(`#${provider}-stream-key`);
+  const rtmpUrl = urlInput.value.trim();
+  const streamKey = keyInput.value;
+  if (streamKey.length >= 8 && rtmpUrl.includes(streamKey)) {
+    setConnectionStatus(provider, "Gagal", "Jangan masukkan stream key ke URL server. Isi key hanya pada kolom Stream Key.");
+    keyInput.focus();
+    return;
+  }
+  if (!LiveConnectionRules.isValidRtmpUrl(rtmpUrl)) {
+    setConnectionStatus(provider, "Gagal", "URL tidak valid. Hanya rtmp:// atau rtmps://; jangan masukkan stream key ke URL.");
+    urlInput.focus();
+    return;
+  }
+  if (!streamKey.trim()) {
+    setConnectionStatus(provider, "Gagal", "Masukkan stream key dari dasbor resmi platform.");
+    keyInput.focus();
+    return;
+  }
+  try {
+    const { response, payload } = await requestLiveApi(`/connections/${provider}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rtmpUrl, streamKey })
+    });
+    if (!response.ok) {
+      setConnectionStatus(provider, "Gagal", connectionErrorMessage(payload.errorCode, response.status));
+      return;
+    }
+    if (payload.configured !== true || typeof payload.keyLast4 !== "string" || payload.keyLast4.length > 4) {
+      setConnectionStatus(provider, "Gagal", "Respons penyimpanan server tidak sesuai kontrak. Periksa status sambungan sebelum mencoba lagi.");
+      return;
+    }
+    const connection = liveConnectionState.connections[provider];
+    connection.configured = payload.configured === true;
+    connection.lastFour = payload.keyLast4;
+    connection.status = "Tersimpan";
+    setConnectionStatus(provider, "Tersimpan", "Key disimpan server. Nilai utuh tidak dikirim kembali ke browser.");
+    renderConnectionActions();
+  } catch {
+    setConnectionStatus(provider, "Gagal", connectionErrorMessage("SERVER_UNAVAILABLE"));
+  } finally {
+    keyInput.value = "";
+  }
+}
+
+async function deleteLiveConnection(provider) {
+  try {
+    const { response, payload } = await requestLiveApi(`/connections/${provider}`, { method: "DELETE" });
+    if (!response.ok) {
+      setConnectionStatus(provider, "Gagal", connectionErrorMessage(payload.errorCode, response.status));
+      return;
+    }
+    const urlInput = $(`#${provider}-rtmp-url`);
+    urlInput.value = "";
+    liveConnectionState.connections[provider] = { configured: false, lastFour: "", status: "Belum disambungkan" };
+    setConnectionStatus(provider, "Belum disambungkan", "Sambungan dihapus dari akun ini.");
+    renderConnectionActions();
+  } catch {
+    setConnectionStatus(provider, "Gagal", connectionErrorMessage("SERVER_UNAVAILABLE"));
+  }
+}
+
+async function testLiveConnection(provider) {
+  try {
+    const { response, payload } = await requestLiveApi(`/connections/${provider}/test`, { method: "POST" });
+    if (!response.ok) {
+      setConnectionStatus(provider, "Gagal", connectionErrorMessage(payload.errorCode, response.status));
+      return;
+    }
+    if (payload.status === "Siap Live" && payload.relayAvailable === true) {
+      liveConnectionState.connections[provider].status = "Siap Live";
+      setConnectionStatus(provider, "Siap Live", "Sambungan dan relay siap. Tes ini tidak memulai siaran.");
+    } else if (payload.status === "Gagal") {
+      liveConnectionState.connections[provider].status = "Gagal";
+      setConnectionStatus(provider, "Gagal", connectionErrorMessage(payload.errorCode));
+    } else {
+      liveConnectionState.connections[provider].status = "Tersimpan";
+      setConnectionStatus(provider, "Tersimpan", "Key tersimpan, tetapi relay belum mengonfirmasi kesiapan. Tidak ada siaran yang dimulai.");
+    }
+    liveConnectionState.relayAvailable = payload.relayAvailable === true;
+    renderConnectionActions();
+  } catch {
+    setConnectionStatus(provider, "Gagal", connectionErrorMessage("SERVER_UNAVAILABLE"));
+  }
+}
+
+function waitForIceGathering(peer) {
+  if (peer.iceGatheringState === "complete") return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      peer.removeEventListener("icegatheringstatechange", onStateChange);
+      reject(new Error("ice-timeout"));
+    }, 10000);
+    const onStateChange = () => {
+      if (peer.iceGatheringState !== "complete") return;
+      clearTimeout(timeout);
+      peer.removeEventListener("icegatheringstatechange", onStateChange);
+      resolve();
+    };
+    peer.addEventListener("icegatheringstatechange", onStateChange);
+  });
+}
+
+async function startRealLive() {
+  const selected = liveState.selected.filter(id => ["youtube", "facebook"].includes(id));
+  if (!LiveConnectionRules.canStartRealLive({
+    authenticated: liveConnectionState.authenticated,
+    relayAvailable: liveConnectionState.relayAvailable,
+    connections: liveConnectionState.connections,
+    selected,
+    demoActive: Boolean(liveState.startedAt),
+    realActive: Boolean(realLiveSession) || realLiveStarting
+  }) || liveState.startedAt || realLiveSession || realLiveStarting) return;
+  if (!$("#live-title").value.trim()) {
+    $("#real-live-status").textContent = "Isi judul live sebelum memulai siaran nyata.";
+    $("#live-title").focus();
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
+    $("#real-live-status").textContent = "Browser ini tidak mendukung kamera, mikrofon, atau WebRTC untuk live.";
+    return;
+  }
+  realLiveStarting = true;
+  renderRealLiveControls();
+  try {
+    realLiveStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    const { response, payload } = await requestLiveApi("/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: $("#live-title").value.trim(),
+        description: $("#live-description").value.trim(),
+        platforms: selected
+      })
+    });
+    if (!response.ok || typeof payload.sessionId !== "string" || typeof payload.whipUrl !== "string") {
+      throw new Error(connectionErrorMessage(payload.errorCode, response.status));
+    }
+    realLiveSession = { id: payload.sessionId };
+    realLivePeer = new RTCPeerConnection({
+      iceServers: Array.isArray(payload.iceServers) ? payload.iceServers : []
+    });
+    for (const track of realLiveStream.getTracks()) realLivePeer.addTrack(track, realLiveStream);
+    const offer = await realLivePeer.createOffer();
+    await realLivePeer.setLocalDescription(offer);
+    await waitForIceGathering(realLivePeer);
+    const whipResponse = await fetch(payload.whipUrl, {
+      method: "POST",
+      credentials: "omit",
+      headers: { "Content-Type": "application/sdp", Accept: "application/sdp" },
+      body: realLivePeer.localDescription.sdp
+    });
+    if (!whipResponse.ok) throw new Error("Relay menolak sambungan WHIP. Belum ada siaran yang dimulai.");
+    const answer = await whipResponse.text();
+    if (!answer || !whipResponse.headers.get("content-type")?.includes("application/sdp")) {
+      throw new Error("Jawaban WHIP dari relay tidak valid. Belum ada siaran yang dimulai.");
+    }
+    const location = whipResponse.headers.get("Location");
+    realLiveWhipResource = location ? new URL(location, payload.whipUrl).href : payload.whipUrl;
+    await realLivePeer.setRemoteDescription({ type: "answer", sdp: answer });
+    realLiveStarting = false;
+    renderLiveStudio();
+  } catch (error) {
+    realLiveStarting = false;
+    realLivePeer?.close();
+    realLivePeer = undefined;
+    realLiveStream?.getTracks().forEach(track => track.stop());
+    realLiveStream = undefined;
+    if (realLiveSession?.id) {
+      try {
+        await requestLiveApi(`/sessions/${encodeURIComponent(realLiveSession.id)}`, { method: "DELETE" });
+      } catch {
+        // The relay session is also bounded by its server-side lease.
+      }
+    }
+    realLiveSession = undefined;
+    realLiveWhipResource = undefined;
+    $("#real-live-status").textContent = error.message === "ice-timeout"
+      ? "Relay tidak menyelesaikan negosiasi WebRTC dalam waktu yang ditentukan."
+      : (error.message || "Sambungan live nyata gagal. Periksa izin kamera/mikrofon dan kesiapan relay.");
+    renderRealLiveControls();
+  }
+}
+
+async function stopRealLive() {
+  if (!realLiveSession) return;
+  const sessionId = realLiveSession.id;
+  const whipResource = realLiveWhipResource;
+  realLivePeer?.close();
+  realLivePeer = undefined;
+  realLiveStream?.getTracks().forEach(track => track.stop());
+  realLiveStream = undefined;
+  realLiveSession = undefined;
+  realLiveWhipResource = undefined;
+  let stopped = true;
+  try {
+    if (whipResource) {
+      const response = await fetch(whipResource, { method: "DELETE", credentials: "omit" });
+      stopped = response.ok;
+    }
+    const { response } = await requestLiveApi(`/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+    stopped = stopped && response.ok;
+  } catch {
+    stopped = false;
+  }
+  $("#real-live-status").textContent = stopped
+    ? "Live nyata dihentikan di relay."
+    : "Live lokal berhenti, tetapi server belum mengonfirmasi penghentian. Periksa sesi relay di dasbor server.";
+  renderLiveStudio();
 }
 
 function selectLivePlatforms(ids) {
@@ -837,6 +1204,10 @@ function showLiveDuration() {
 }
 
 function startDemoLive() {
+  if (realLiveSession || realLiveStarting) {
+    showToast("Hentikan Live Nyata sebelum memulai demo.");
+    return;
+  }
   const title = $("#live-title").value.trim();
   if (!title) {
     const message = "Judul live wajib diisi sebelum simulasi dimulai.";
@@ -1156,6 +1527,20 @@ document.addEventListener("click", async event => {
     case "submit-withdrawal": submitDemoWithdrawal(); break;
     case "start-live": startDemoLive(); break;
     case "stop-live": stopDemoLive(); break;
+    case "toggle-stream-key": {
+      const input = $(`#${button.dataset.provider}-stream-key`);
+      if (!input) break;
+      const visible = input.type === "password";
+      input.type = visible ? "text" : "password";
+      button.textContent = visible ? "Sembunyikan" : "Tampilkan";
+      button.setAttribute("aria-pressed", String(visible));
+      break;
+    }
+    case "save-live-connection": await saveLiveConnection(button.dataset.provider); break;
+    case "delete-live-connection": await deleteLiveConnection(button.dataset.provider); break;
+    case "test-live-connection": await testLiveConnection(button.dataset.provider); break;
+    case "start-real-live": await startRealLive(); break;
+    case "stop-real-live": await stopRealLive(); break;
     case "test-microphone": await testMicrophone(); break;
     case "mute-audio": setMute(button, "Unmute audio", "Mute audio"); break;
     case "mute-live": setMute(button, "Unmute audio live", "Mute audio live"); break;
@@ -1260,6 +1645,8 @@ $("#live-description").addEventListener("input", () => {
   saveLiveState();
 });
 $("#live-stop").disabled = true;
+$("#live-real-start").disabled = true;
+$("#live-real-stop").disabled = true;
 $("#thumbnail-input").addEventListener("change", async event => {
   const file = event.target.files?.[0];
   event.target.value = "";
@@ -1370,6 +1757,7 @@ restoreLiveSchedule();
 $("#live-title").value = liveState.title;
 $("#live-description").value = liveState.description;
 renderLiveStudio();
+refreshLiveConnections();
 startLiveScheduleCountdown();
 if (liveState.startedAt) {
   liveTimer = setInterval(showLiveDuration, 1000);
