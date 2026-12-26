@@ -29,6 +29,7 @@ const livePlatforms = [
   ["facebook", "Facebook", "https://www.facebook.com/live/producer/"],
   ["instagram", "Instagram", "https://www.instagram.com/"]
 ];
+const liveDemoComments = ["Semangat live-nya! ✨", "Salam dari Bandung 👋", "Kontennya bermanfaat!", "Suaranya jelas 👍"];
 let liveState = {
   selected: livePlatforms.map(([id]) => id),
   statuses: {},
@@ -130,6 +131,14 @@ function restoreLiveState() {
 
 function renderLiveStudio() {
   const active = liveState.startedAt > 0;
+  const comments = $("#live-comments");
+  comments.replaceChildren();
+  for (const text of new Set(liveDemoComments)) {
+    if (comments.children.length === 4) break;
+    const item = document.createElement("li");
+    item.textContent = text;
+    comments.append(item);
+  }
   $("#live-platform-options").innerHTML = livePlatforms.map(([id, name]) => `
     <label class="live-platform-option"><input type="checkbox" value="${id}" ${liveState.selected.includes(id) ? "checked" : ""} ${active ? "disabled" : ""}><span>${name}</span></label>`).join("");
   $$("[data-action='select-all-live-platforms'], [data-action='clear-live-platforms']").forEach(button => button.disabled = active);
@@ -652,12 +661,6 @@ function startDemoLive() {
   liveViewersTimer = setInterval(() => {
     viewers = Math.max(0, viewers + Math.round(Math.random() * 6) - 2);
     $("#live-viewers").textContent = String(viewers);
-    const comments = ["Kontennya bermanfaat!", "Halo semuanya 👋", "Semangat terus!", "Suaranya jelas 👍"];
-    const list = $("#live-comments");
-    const item = document.createElement("li");
-    item.textContent = comments[Math.floor(Math.random() * comments.length)];
-    list.prepend(item);
-    while (list.children.length > 4) list.lastElementChild.remove();
   }, 4000);
   showToast("Simulasi live dimulai — tidak ada siaran yang dikirim");
 }
