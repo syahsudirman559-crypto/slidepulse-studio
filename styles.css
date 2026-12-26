@@ -168,6 +168,23 @@ dialog::backdrop { background: #06112c99; backdrop-filter: blur(3px); }
 .live-controls .field-label { margin-bottom: 13px; }
 .live-controls textarea { min-height: 82px; }
 .live-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+.live-selection-actions { display: flex; gap: 19px; margin: 8px 0; }
+.live-platform-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.live-platform-option { min-height: 42px; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid #e3e9f4; border-radius: 10px; background: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+.live-platform-option input { width: 18px; min-height: 18px; height: 18px; margin: 0; accent-color: var(--blue); }
+.live-platform-option input:disabled { cursor: not-allowed; }
+.live-platform-status-list, .live-open-queue-list { display: grid; gap: 8px; margin: 10px 0 16px; padding: 0; list-style: none; }
+.live-platform-status { min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid #e6eaf1; border-radius: 10px; font-size: 12px; }
+.live-status-badge { padding: 5px 8px; border-radius: 20px; color: #59667d; background: #f0f2f6; font-size: 10px; font-weight: 700; }
+.live-status-badge.is-running { color: #114fbd; background: #e4efff; }
+.live-status-badge.is-finished { color: #416600; background: #edffbf; }
+.live-open-queue { margin-top: 22px; padding-top: 18px; border-top: 1px solid #e3e9f4; }
+.live-open-queue h2 { margin-bottom: 8px; }
+.live-open-queue > .button { margin-top: 10px; }
+.live-queue-feedback { min-height: 18px; margin: 10px 0; color: #53617a; font-size: 11px; line-height: 1.5; }
+.live-queue-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.live-queue-actions .button { padding: 0 10px; font-size: 11px; }
+.live-queue-actions #open-next-live-platform { grid-column: 1 / -1; min-height: 48px; }
 .button:disabled { opacity: .48; cursor: not-allowed; transform: none; }
 .meter-track { height: 9px; overflow: hidden; margin: 9px 0 16px; border-radius: 9px; background: #e8ebf1; }
 .meter-track span { width: 0; height: 100%; display: block; border-radius: inherit; background: linear-gradient(90deg, var(--lime), #ffbd24, #ef476f); transition: width .08s linear; }
@@ -235,4 +252,6 @@ dialog::backdrop { background: #06112c99; backdrop-filter: blur(3px); }
   .share-platform-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .queue-actions { grid-template-columns: 1.3fr 1fr 1fr; }
   .queue-open-button { grid-column: auto; }
+  .live-queue-actions { grid-template-columns: 1.3fr 1fr 1fr; }
+  .live-queue-actions #open-next-live-platform { grid-column: auto; }
 }

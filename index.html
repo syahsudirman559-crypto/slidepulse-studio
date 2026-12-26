@@ -207,7 +207,13 @@
         <div class="page-heading"><p class="eyebrow">SIARAN KREATOR</p><h1 id="live-heading">Live studio</h1><p>Atur detail siaran dan coba kontrol audio secara lokal.</p></div>
         <div class="live-layout">
           <section class="panel live-controls">
-            <label class="field-label" for="live-platform">Platform<select id="live-platform"><option>YouTube</option><option>TikTok</option><option>Facebook</option></select></label>
+            <div class="field-label">Platform live
+              <div class="live-selection-actions">
+                <button class="text-button" type="button" data-action="select-all-live-platforms">Pilih Semua</button>
+                <button class="text-button" type="button" data-action="clear-live-platforms">Kosongkan</button>
+              </div>
+              <div id="live-platform-options" class="live-platform-options"></div>
+            </div>
             <label class="field-label" for="live-title">Judul live<input id="live-title" maxlength="100" placeholder="Tulis judul siaran"></label>
             <label class="field-label" for="live-description">Deskripsi<textarea id="live-description" rows="3" maxlength="500" placeholder="Ceritakan tentang siaranmu"></textarea></label>
             <label class="field-label" for="thumbnail-input">Thumbnail dari perangkat<input id="thumbnail-input" type="file" accept="image/*"></label>
@@ -218,17 +224,31 @@
             <label class="field-label" for="live-volume">Volume live <input id="live-volume" type="range" min="0" max="100" value="75"></label>
             <button class="button button-outline" type="button" data-action="mute-live" aria-pressed="false">Mute audio live</button>
             <label class="toggle-row"><input id="live-subtitles" type="checkbox"><span>Subtitle live</span></label>
-            <div class="live-actions"><button id="live-start" class="button button-primary" type="button" data-action="start-live">Mulai Live</button><button id="live-stop" class="button button-outline" type="button" data-action="stop-live" disabled>Berhenti Live</button></div>
+            <div class="live-actions"><button id="live-start" class="button button-primary" type="button" data-action="start-live">Mulai Live ke Semua</button><button id="live-stop" class="button button-outline" type="button" data-action="stop-live" disabled>Berhenti Live untuk Semua</button></div>
           </section>
           <section class="panel live-monitor">
             <div id="thumbnail-preview" class="thumbnail-preview"><span>Pratinjau thumbnail</span></div>
             <p id="live-status" class="live-status"><span class="status-dot"></span>Belum Live (demo)</p>
             <p>Durasi: <strong id="live-duration">00:00</strong></p>
             <p>Penonton: <strong id="live-viewers">0</strong> <span class="field-note">(contoh demo)</span></p>
+            <h2>Status per platform</h2>
+            <ul id="live-platform-status-list" class="live-platform-status-list" aria-live="polite"></ul>
+            <section id="live-open-queue" class="live-open-queue" aria-labelledby="live-queue-heading">
+              <h2 id="live-queue-heading">Buka halaman live resmi</h2>
+              <p class="field-note">Salin detail siaran, lalu buka platform satu per satu. Publikasi tetap dilakukan manual di situs resmi.</p>
+              <button class="button button-outline" type="button" data-action="copy-live-details">Salin Judul + Deskripsi</button>
+              <p id="live-queue-feedback" class="live-queue-feedback" aria-live="polite"></p>
+              <ol id="live-open-queue-list" class="live-open-queue-list"></ol>
+              <div class="live-queue-actions">
+                <button id="open-next-live-platform" class="button button-primary" type="button" data-action="open-next-live-platform" disabled>Buka Live Berikutnya</button>
+                <button id="complete-current-live-platform" class="button button-lime" type="button" data-action="complete-current-live-platform" disabled>Tandai Selesai</button>
+                <button id="skip-current-live-platform" class="button button-outline" type="button" data-action="skip-current-live-platform" disabled>Lewati</button>
+              </div>
+            </section>
             <h2>Komentar contoh</h2><ul id="live-comments" class="live-comments"><li>Semangat live-nya! ✨</li><li>Salam dari Bandung 👋</li></ul>
           </section>
         </div>
-        <div class="notice notice-blue"><b>Keamanan live</b><span>Live sungguhan nanti memakai backend aman dan mitra resmi platform. Jangan pernah memasukkan stream key di halaman ini.</span></div>
+        <div class="notice notice-blue"><b>Demo multistream</b><span>Tombol live hanya menjalankan simulasi di halaman ini; tidak ada siaran yang dikirim. Multistream sungguhan nanti memerlukan server restream dan OAuth/stream key yang disimpan aman di backend. Jangan pernah meminta atau menyimpan stream key, token, kata sandi, atau OTP di frontend.</span></div>
         <div class="notice notice-blue"><b>Tes mikrofon</b><span>Izin mikrofon hanya diminta saat tombol ditekan. Audio hanya dianalisis untuk meter level, tidak direkam atau diunggah.</span></div>
       </section>
 
