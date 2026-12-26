@@ -205,6 +205,15 @@
 
       <section class="page" id="live" aria-labelledby="live-heading">
         <div class="page-heading"><p class="eyebrow">SIARAN KREATOR</p><h1 id="live-heading">Live studio</h1><p>Atur detail siaran dan coba kontrol audio secara lokal.</p></div>
+        <section class="panel live-schedule" aria-labelledby="live-schedule-heading">
+          <div class="section-heading"><div><p class="eyebrow">PENGINGAT</p><h2 id="live-schedule-heading">Jadwal Live</h2></div></div>
+          <label class="field-label" for="live-schedule-input">Tanggal dan jam live<input id="live-schedule-input" type="datetime-local" required></label>
+          <div class="live-schedule-actions">
+            <button class="button button-primary" type="button" data-action="save-live-schedule">Simpan Jadwal</button>
+            <button id="delete-live-schedule" class="button button-outline" type="button" data-action="delete-live-schedule" hidden>Hapus Jadwal</button>
+          </div>
+          <p id="live-schedule-countdown" class="live-schedule-countdown" aria-live="polite">Belum ada jadwal live.</p>
+        </section>
         <div class="live-layout">
           <section class="panel live-controls">
             <div class="field-label">Platform live
