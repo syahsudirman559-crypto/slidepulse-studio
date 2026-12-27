@@ -12,7 +12,22 @@
     <script src="./live-connection.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
-  <body>
+  <body><script>
+document.addEventListener('DOMContentLoaded',function(){
+document.addEventListener('click',function(e){
+var b=e.target.closest('[data-tab]');
+if(!b)return;
+var id=b.getAttribute('data-tab');
+var page=document.getElementById(id);
+if(!page||!page.classList.contains('page'))return;
+e.preventDefault();
+document.querySelectorAll('.page').forEach(function(p){p.classList.toggle('active',p===page);});
+document.querySelectorAll('[data-tab]').forEach(function(x){x.classList.toggle('active',x.getAttribute('data-tab')===id);});
+history.replaceState(null,'','#'+id);
+window.scrollTo(0,0);
+},true);
+});
+</script>
     <header class="site-header">
       <div class="topbar">
         <a class="brand" href="#home" data-tab="home" aria-label="SlidePulse Studio, beranda">
