@@ -15,8 +15,8 @@
   <body><script>
 document.addEventListener('DOMContentLoaded',function(){
 document.addEventListener('click',function(e){
-var b=e.target.closest('[data-tab]');
-if(!b)return;
+var b=e.target.closest('[data-tab]'); 
+if(!b){var a=e.target.closest('[data-action="create"],[data-action="live"]');if(a)document.querySelector('[data-tab="'+(a.dataset.action=='create'?'preview':'live')+'"]').click();return;}
 var id=b.getAttribute('data-tab');
 var page=document.getElementById(id);
 if(!page||!page.classList.contains('page'))return;
