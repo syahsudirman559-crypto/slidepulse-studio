@@ -27,6 +27,19 @@ history.replaceState(null,'','#'+id);
 window.scrollTo(0,0);
 },true);
 });
+    
+    if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});})
+  if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.delete(x);});});}
+document.addEventListener('click',function(e){
+var b=e.target.closest('button,a');
+if(!b)return;
+var t=(b.textContent||'').trim();
+if(t==='+'){
+e.preventDefault();
+var mulai=[].slice.call(document.querySelectorAll('button,a')).find(function(x){return x.textContent.indexOf('Mulai konten baru')>-1;});
+if(mulai){mulai.click();}
+}
+},true);
 </script>
     <header class="site-header">
       <div class="topbar">
