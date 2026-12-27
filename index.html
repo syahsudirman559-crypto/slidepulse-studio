@@ -17,7 +17,7 @@ document.addEventListener('DOMContentLoaded',function(){
 document.addEventListener('click',function(e){
 var b=e.target.closest('[data-tab]');
 if(!b)return;
-var id=b.getAttribute('data-tab');alert(id);
+var id=b.getAttribute('data-tab');
 var page=document.getElementById(id);
 if(!page||!page.classList.contains('page'))return;
 e.preventDefault();
