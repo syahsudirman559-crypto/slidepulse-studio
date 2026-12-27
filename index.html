@@ -15,7 +15,7 @@
   <body><script>
 document.addEventListener('DOMContentLoaded',function(){
 document.addEventListener('click',function(e){ 
-var b=e.target.closest('[data-tab]'); var t=e.target.closest('button');if(t&&t.textContent.trim()=='Simpan Jadwal'){var i=document.querySelector('#live input[type="datetime-local"]');if(i&&i.value){localStorage.setItem('jadwalLive',i.value);document.querySelectorAll('#live *').forEach(function(x){if(x.children.length==0&&x.textContent.indexOf('jadwal live')>-1)x.textContent='Jadwal live: '+i.value.replace('T',' ');});}return;}
+var b=e.target.closest('[data-tab]'); var s=e.target.closest('button');if(s&&s.textContent.trim()=='Simpan Jadwal')setTimeout(function(){document.querySelectorAll('#live button').forEach(function(y){if(y.textContent.trim()=='Salin Pengumuman')y.disabled=false;});},100);if(s&&s.textContent.trim()=='Salin Pengumuman'){navigator.clipboard.writeText('Live SlidePulse: '+(localStorage.getItem('jadwalLive')||'').replace('T',' '));s.textContent='Tersalin';setTimeout(function(){s.textContent='Salin Pengumuman';},1500);return;}var t=e.target.closest('button');if(s&&s.textContent.trim()== 'Simpan Jadwal'){var i=document.querySelector('#live input[type="datetime-local"]');if(i&&i.value){localStorage.setItem('jadwalLive',i.value);document.querySelectorAll('#live *').forEach(function(x){if(x.children.length==0&&x.textContent.indexOf('jadwal live')>-1)x.textContent='Jadwal live: '+i.value.replace('T',' ');});}return;}
 if(!b){var a=e.target.closest('[data-action="create"],[data-action="live"]');if(a)document.querySelector('[data-tab="'+(a.dataset.action=='create'?'preview':'live')+'"]').click();return;}
 var id=b.getAttribute('data-tab');
 var page=document.getElementById(id);
