@@ -28,7 +28,7 @@ window.scrollTo(0,0);
 },true);
 });
     
-    if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});})
+    if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});})}
   if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.delete(x);});});}
 document.addEventListener('click',function(e){
 var b=e.target.closest('button,a');
